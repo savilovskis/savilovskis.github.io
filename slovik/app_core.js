@@ -205,14 +205,15 @@ async function gradeTwoStage(prompt){
   return j;
 }
 /* kind: "fast" — только DeepSeek; "grade" — Sonnet-судья + DeepSeek-рассказчик (если лимит дня не исчерпан) */
+let SONNET_ERR="";
 async function aiJSON(prompt,kind="fast"){
   if(CAP.sample){
     try{return await CAP.sample.json(prompt,{modelTier:"default"});}
     catch(e){if(e?.code==="not_granted")CAP.sample=null;throw e;}
   }
   if((serverMode()&&SESSION)||(apiKey()&&!inArtifact())){
-    if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;console.warn("Sonnet недоступен",e);if(e?.code==="grade_off")SRV_LEFT.gradeOn=false;try{toast("ShieldCheckFill","Проверил DeepSeek","Sonnet не ответил: "+(e?.code||e?.message||"ошибка"));}catch(x){}}}
-    return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:2500,temp:0.3}));
+    SONNET_ERR="";if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;console.warn("Sonnet недоступен",e);SONNET_ERR=e?.code||e?.message||"ошибка";if(e?.code==="grade_off")SRV_LEFT.gradeOn=false;try{toast("ShieldCheckFill","Проверил DeepSeek","Sonnet не ответил: "+(e?.code||e?.message||"ошибка"));}catch(x){}}}
+    try{return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:2500,temp:0.3}));}catch(e){throw {code:(kind==="grade"&&SONNET_ERR?"Sonnet: "+SONNET_ERR+"; ":"")+"DeepSeek: "+(e?.code||e?.message||"ошибка")};}
   }
   throw {code:"no_ai"};
 }

@@ -11,7 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 длинные ответы";
+const VERSION = "2026-12-19 без размышлений";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -160,20 +160,28 @@ const A = {
     if (!prompt) throw new E("empty");
     const max = Math.min(+b.max || 500, kind === "grade" ? 1000 : 3000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
     const sys = b.json ? "Отвечай только валидным JSON без пояснений вокруг." : "";
-    let r, text, inp = 0, out = 0;
-    if (/^claude/.test(model)) {
-      r = await fetch(CFG.base + "/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model, max_tokens: max, ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) });
-    } else {
-      r = await fetch(CFG.base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-        body: JSON.stringify({ model, max_tokens: max, temperature: temp, messages: (sys ? [{ role: "system", content: sys }] : []).concat({ role: "user", content: prompt }) }) });
-    }
+    const claude = /^claude/.test(model);
+    /* размышления выключаем: иначе модель тратит весь лимит на скрытые рассуждения и ответ обрывается */
+    const send = (noThink) => claude
+      ? fetch(CFG.base + "/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({ model, max_tokens: max, ...(noThink ? { thinking: { type: "disabled" } } : {}), ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) })
+      : fetch(CFG.base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+          body: JSON.stringify({ model, max_tokens: max, temperature: temp, ...(noThink ? { thinking: { type: "disabled" } } : {}),
+            ...(noThink && b.json ? { response_format: { type: "json_object" } } : {}),
+            messages: (sys ? [{ role: "system", content: sys }] : []).concat({ role: "user", content: prompt }) }) });
+    let r = await send(true);
+    if (r.status === 400) { const t = await r.text(); console.log("ai 400 with noThink, retry:", t.slice(0, 300)); r = await send(false); }
     if (r.status === 429) throw new E("rate_limited", 429);
-    if (!r.ok) throw new E("upstream_" + r.status, 502);
+    if (!r.ok) { console.log("ai upstream", r.status, (await r.text()).slice(0, 300)); throw new E("upstream_" + r.status, 502); }
     const j = await r.json();
-    if (/^claude/.test(model)) { text = (j.content || []).map((c) => c.text || "").join(""); inp = j.usage?.input_tokens || 0; out = j.usage?.output_tokens || 0; }
-    else { text = j.choices?.[0]?.message?.content || ""; inp = j.usage?.prompt_tokens || 0; out = j.usage?.completion_tokens || 0; }
-    return { text, usage: { model, in: inp, out } };
+    let text, inp, out, stop, thought = 0;
+    if (claude) { text = (j.content || []).filter((c) => (!c.type || c.type === "text") && c.text).map((c) => c.text || "").join(""); thought = (j.content || []).filter((c) => c.type && c.type !== "text").length;
+      inp = j.usage?.input_tokens || 0; out = j.usage?.output_tokens || 0; stop = j.stop_reason; }
+    else { const m = j.choices?.[0]?.message || {}; text = m.content || ""; thought = (m.reasoning_content || m.reasoning || "").length;
+      inp = j.usage?.prompt_tokens || 0; out = j.usage?.completion_tokens || 0; stop = j.choices?.[0]?.finish_reason; }
+    console.log(JSON.stringify({ ai: model, max, in: inp, out, stop, textLen: text.length, thought }));
+    if (!text.trim()) throw new E(thought ? "only_thinking" : "empty_answer", 502);
+    return { text, stop, usage: { model, in: inp, out } };
   },
   /* учитель */
   async students(b, u) {

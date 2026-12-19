@@ -40,7 +40,8 @@ function ydbStore() {
       driver = new Driver({ connectionString: ENV.YDB_CONNECTION, authService: auth });
       if (!(await driver.ready(8000))) { driver = null; throw new Error("ydb_unavailable"); }
     }
-    return driver.tableClient.withSessionRetry((s) => s.executeQuery(text, params));
+    try { return await driver.tableClient.withSessionRetry((s) => s.executeQuery(text, params), 10000, 3); }
+    catch (e) { const d = driver; driver = null; try { d && d.destroy(); } catch (x) {} throw e; }
   }
   return {
     setToken: (t) => { if (t) auth.token = t; },
@@ -187,10 +188,23 @@ async function left(u) {
 }
 const OPEN = new Set(["register", "login"]);
 
+process.on("unhandledRejection", (e) => console.error("unhandled", e?.message || e));
+
+/* GET по адресу функции — самопроверка: какие переменные заданы и видна ли база (без значений ключей) */
+async function health(context) {
+  const has = (k) => !!ENV[k];
+  const out = { ok: true, env: Object.fromEntries(["YDB_CONNECTION","TOKEN_SECRET","INVITE_CODE","ADMIN_EMAIL","DEEPSEEK_KEY","CLAUDE_KEY","ALLOWED_ORIGIN"].map((k) => [k, has(k)])),
+    database: (ENV.YDB_CONNECTION || "").split("database=")[1] || null, serviceAccount: !!context?.token?.access_token };
+  try { if (!store) store = ENV.STORE === "memory" ? memoryStore() : ydbStore(); store.setToken?.(context?.token?.access_token); await store.get("health"); out.db = "ok"; }
+  catch (e) { out.ok = false; out.db = String(e?.message || e).replace(/"grpc-status-details-bin".*$/, "").slice(0, 300); }
+  return out;
+}
+
 /* ── точка входа Cloud Functions ── */
 module.exports.handler = async function (event, context) {
   const headers = { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": CFG.origin, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store" };
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
+  if (event.httpMethod === "GET") return { statusCode: 200, headers, body: JSON.stringify(await health(context), null, 2) };
   try {
     if (!ENV.TOKEN_SECRET || ENV.TOKEN_SECRET.length < 24) throw new E("server_not_configured", 500);
     if (!store) store = ENV.STORE === "memory" ? memoryStore() : ydbStore();

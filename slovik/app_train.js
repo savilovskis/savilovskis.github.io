@@ -34,6 +34,7 @@ function tHead(title,i,n){return `<div class="lhead"><button class="x" id="x" ar
 function bindX(){$("#x").onclick=()=>backTo("train");}
 function tDone(title,right,n,xp,extra=""){
   if(xp)addXP(xp);
+  hwFinish(right,n);
   $("#screen").innerHTML=`<div style="text-align:center;padding:30px 0"><img class="pop" src="${IMG(right===n?"glasses":"tea")}" alt="" style="width:170px;margin:0 auto">
    <h1>${right===n?"Без ошибок!":"Тренировка завершена"}</h1><p class="lede">${esc(title)}: ${right} из ${n}${xp?` · +${xp} баллов`:""}</p>${extra}
    <button class="btn" id="back">К тренажёрам</button></div>`;
@@ -289,6 +290,8 @@ async function gradeEssay(ex,text,box,onScore,strict=false){
 Верни JSON {"ck1":0,"ck2":0,"ck3":0,"ck4":0,"comment":"что хорошо и что исправить, 3-4 предложения"}`,strict?"grade":"fast");
     showCrit(box,"Сочинение",[["СК1","Ответ на вопрос",j.ck1,1],["СК2","Примеры и пояснения",j.ck2,4],["СК3","Логичность",j.ck3,2],["СК4","Композиция",j.ck4,1]],j.comment,true);
     const sc=(+j.ck1||0)+(+j.ck2||0)+(+j.ck3||0)+(+j.ck4||0);S.essayHist.push({t:Date.now(),s:sc});save();rec("essay",sc>=6);onScore?.(sc);
+    if(!strict)sendWork({kind:"essay",title:"Сочинение · "+ex.title,question:ex.essay,text,crit:[["СК1","Ответ на вопрос",+j.ck1||0,1],["СК2","Примеры и пояснения",+j.ck2||0,4],["СК3","Логичность",+j.ck3||0,2],["СК4","Композиция",+j.ck4||0,1]],total:sc,max:8});
+    if(HW?.kind==="trainer"&&HW.ref==="essay")hwFinish(sc,8);
     if(!strict&&!CAP.sample&&hasClaudeKey()&&sonnetLeft()>0){const b=document.createElement("button");b.className="btn ghost sm";b.style.marginTop="10px";
       b.innerHTML=`${ico("ShieldCheckFill")} Проверить строже <span class="mini">(осталось ${sonnetLeft()} сегодня)</span>`;b.onclick=()=>gradeEssay(ex,text,box,onScore,true);box.appendChild(b);}
   }catch(e){selfGrade(box,"Сочинение",[["СК1","Дан ответ на вопрос",1],["СК2","Два примера из текста с пояснениями",4],["СК3","Нет логических ошибок",2],["СК4","Есть вступление, основная часть и вывод",1]],onScore);}

@@ -71,7 +71,7 @@ function accountCard(){
       <label class="f" for="pn">Новый пароль</label><input type="password" id="pn" autocomplete="new-password" minlength="8">
       <p class="aerr" id="perr" role="alert"></p>
       <button class="btn sm" id="pgo">Сохранить пароль</button></details>
-  </div>${u.admin?`<h2>Ученики</h2><div class="card" id="studs"><p class="mini">Загружаю…</p></div>`:""}`;
+  </div>${u.admin&&S.asStudent?`<div class="card warn-s"><div class="row"><span class="spacer"><b>Вы в режиме ученика</b><br><span class="mini">Так задания видят ваши ученики</span></span><button class="btn sm" id="asT">${ico("UsersThreeFill")} Режим учителя</button></div></div>`:""}`;
 }
 function accountWire(){
   if(!serverMode()||!SESSION)return;
@@ -81,24 +81,5 @@ function accountWire(){
     try{const r=await api("password",{old:$("#po").value,password:$("#pn").value});setSession({...SESSION,token:r.token});toast("CheckBold","Пароль изменён");$("#po").value=$("#pn").value="";}
     catch(x){err.textContent=authErr(x);}
   };
-  if(SESSION.user.admin)loadStudents();
-}
-async function loadStudents(){
-  const box=$("#studs");if(!box)return;
-  try{
-    const all=(await api("students")).list;if(!box.isConnected)return;const list=all.filter(s=>s.email!==SESSION.user.email);
-    list.sort((a,b)=>(b.t||0)-(a.t||0));
-    const ago=t=>{if(!t)return "ещё не занимался";const d=Math.floor((Date.now()-t)/864e5);return d<1?"сегодня":d===1?"вчера":`${d} ${ruPlural(d,"день","дня","дней")} назад`;};
-    box.innerHTML=list.length?list.map((s,i)=>`<div class="stu">
-      <span class="acc-a">${esc((s.name||"У")[0].toUpperCase())}</span>
-      <div class="spacer"><b>${esc(s.name)}</b><div class="mini">${esc(s.email)} · ${ago(s.t)}</div>
-        <div class="stu-m"><span>${ico("DiamondFill")} ${s.xp||0}</span><span>${ico("FireFill")} ${s.streak||0}</span>${(s.exams||[]).length?`<span>${ico("ExamFill")} ${s.exams.map(e=>e.s).join(", ")}</span>`:""}</div></div>
-      <button class="btn ghost sm" data-r="${i}">Новый пароль</button></div>`).join(""):`<p class="mini">Пока никто не зарегистрировался. Дай ученикам ссылку и код класса.</p>`;
-    $$("[data-r]",box).forEach(b=>b.onclick=async()=>{
-      const s=list[+b.dataset.r];
-      if(!await ask(`Сбросить пароль ${s.name}?`,"Старый пароль перестанет работать, ученика выкинет из кабинета на всех устройствах."))return;
-      try{const r=await api("reset",{email:s.email});await ask("Новый пароль",`${s.name}: ${r.password}\nПередай его ученику, потом он сможет сменить его в профиле.`,[["Готово","",true]]);}
-      catch(x){toast("XBold","Не получилось",authErr(x),"var(--coral)");}
-    });
-  }catch(x){box.innerHTML=`<p class="mini">${esc(authErr(x))}</p>`;}
+  $("#asT")&&($("#asT").onclick=()=>{S.asStudent=false;save();go("class");});
 }

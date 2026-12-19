@@ -56,6 +56,43 @@ input[type=email]{width:100%;border:2px solid var(--line);border-radius:16px;bac
 .pwd{margin-top:10px}.pwd summary{cursor:pointer;font-weight:800;color:var(--muted);padding:6px 0}
 .stu{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.stu:last-child{border:0}
 .stu-m{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--muted);margin-top:4px}.stu-m .ico{width:14px;height:14px}
+
+/* класс: ученик и учитель */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}.chips .chip{border:0;cursor:pointer;min-height:36px;font:inherit;font-weight:800}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{padding:12px}.stat b{display:block;font-size:22px;font-weight:900;margin-top:2px}.stat .mini{font-size:12px;line-height:1.2}
+.pulse .row,.weak{font-size:15px}.pulse .row{flex-wrap:nowrap;gap:10px;padding:6px 0}.pulse .row+.row{border-top:1px solid var(--line)}
+.weak{margin-top:12px}
+.heat-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:18px;border:2px solid var(--line);background:var(--card)}
+.heat{border-collapse:collapse;font-size:13px;font-weight:800;min-width:100%}
+.heat th,.heat td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.heat thead th{font-size:11px;color:var(--muted);vertical-align:bottom;height:86px}.heat thead th span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+.heat tbody th{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.heat thead th:first-child{position:sticky;left:0;background:var(--card);z-index:2;text-align:left;vertical-align:bottom}
+.heat tr.avg th,.heat tr.avg td{color:var(--muted);border-bottom:0}
+.stu-c{margin-bottom:10px}.stu-h{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.stu-h .mini{display:block}
+.hwc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);border-radius:20px;padding:12px 14px;margin-bottom:10px;font:inherit;color:inherit;cursor:pointer;min-height:64px}
+.hwc:active{transform:translateY(2px);border-bottom-width:2px}.hwc[disabled]{opacity:.6;cursor:default}
+.hwc b{display:block;font-size:16px}.hwc small{display:block;color:var(--muted);font-weight:700;font-size:13px;margin-top:2px}
+.hwc.done{background:color-mix(in srgb,var(--green) 8%,var(--card))}
+.hwc .ti,.inbox .ti,.kind .ti{width:40px;height:40px;flex:none;border-radius:14px;display:grid;place-items:center;color:#fff}
+.prog{display:block;height:6px;border-radius:9px;background:var(--line);margin:6px 0 2px;overflow:hidden}.prog i{display:block;height:100%;background:var(--green);border-radius:9px}
+.inbox{margin-bottom:14px}.inbox .msg{display:flex;gap:12px;padding:8px 0}.inbox .msg+.msg{border-top:1px solid var(--line)}.inbox .msg p{margin:4px 0;font-size:15px}.inbox .msg .mini{display:block}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.kind{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:8px 10px;font:inherit;font-weight:800;color:inherit;cursor:pointer;min-height:56px;text-align:left}
+.kind[aria-pressed=true]{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--card))}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:320px;margin-bottom:6px}.cal i{aspect-ratio:1;border-radius:6px;background:var(--line)}.cal i.on{background:var(--green)}.cal i.now{outline:2px solid var(--ink);outline-offset:1px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px}.bars .b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;font-weight:800;color:var(--muted)}
+.bars .b i{display:block;width:100%;border-radius:8px 8px 3px 3px;min-height:6px}
+.wtext{white-space:pre-wrap;font-size:16px;line-height:1.55}
+.cq{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.cls-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.cls-row .mini{display:block}
+.codebtn{border:2px dashed var(--green);background:none;border-radius:12px;padding:6px 10px;font:inherit;font-weight:900;letter-spacing:.06em;color:var(--green);display:flex;gap:6px;align-items:center;cursor:pointer;min-height:40px}
+.opt-row{flex-wrap:nowrap;gap:10px;margin-bottom:8px}.opt-row input[type=radio]{width:22px;height:22px;flex:none;accent-color:var(--green)}
+.report{max-width:640px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 2px 40px}
+.warn-s{margin-bottom:14px;border-color:var(--honey)}
+@media (max-width:420px){.grid3{gap:8px}.stat b{font-size:19px}}
 </style>
 </head>
 <body>
@@ -326,6 +363,8 @@ dialog::backdrop{background:rgba(20,20,10,.45)}
 <script src="app_oral.js"></script>
 <script src="app_exam.js"></script>
 <script src="app_auth.js"></script>
+<script src="app_class.js"></script>
+<script src="app_teacher.js"></script>
 <script src="app_me.js"></script>
 </body>
 </html>

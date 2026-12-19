@@ -54,6 +54,7 @@ function buildPlan(){
 }
 
 SCREENS.me=function(){
+  if(teacherView())return teacherMe();
   const f=forecast(),gLo=gradeOf(f.lo),gHi=gradeOf(f.hi),plan=buildPlan();
   const DOW=["вс","пн","вт","ср","чт","пт","сб"];
   $("#screen").innerHTML=`${accountCard()}

@@ -182,7 +182,10 @@ function examResult(R){focusView(()=>{
     const t=draw();
     if(full){S.exams.push({id:ex.id,s:t,full:true,d:new Date().toLocaleDateString("ru-RU"),izl:sum("izl"),es:sum("essay"),gr:sum("gram"),test});
       S.izlHist.push({t:Date.now(),s:sum("izl")});S.essayHist.push({t:Date.now(),s:sum("essay")});rec("izlozh_full",sum("izl")>=4);rec("essay",sum("essay")>=6);
-      if(gradeOf(t)[1]===5)award("exam");addXP(Math.round(t*1.5));}
+      if(gradeOf(t)[1]===5)award("exam");addXP(Math.round(t*1.5));
+      sendWork({kind:"exam",title:ex.title+" · полный пробник",question:ex.essay,izl:D.izl,text:D.essay,test,
+        crit:Object.values(crit).flat().map(([c,tt,m,k])=>[c,tt,V[k],m]),total:t,max:38});}
+    if(D.hw)hwReport(D.hw,full?t:test,full?38:11);
     else{const ex_=S.exams[S.exams.length-1];}
     save();backTo("exam");};
 });}

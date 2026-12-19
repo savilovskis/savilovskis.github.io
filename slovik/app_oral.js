@@ -225,6 +225,7 @@ ${stageList.includes("mono")?`Тема монолога: ${R.topic?.title}\nМо
       if(parts.read)rec("o_read",((parts.read.t??1)+(parts.read.a??1))>=2);
       if(parts.talk)rec("o_talk",parts.talk.reduce((a,b)=>a+b,0)>=4);
       if(parts.mono)rec("o_mono",parts.mono.len&&parts.mono.topic);
+      if(HW?.kind==="oral")hwFinish(sum,R.mode==="full"?17:Math.max(1,sum));
       save();backTo("oral");};
   }
   STAGES[stageList[0]]();

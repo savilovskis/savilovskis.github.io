@@ -63,6 +63,14 @@ function save(){
   try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
   clearTimeout(saveT);saveT=setTimeout(syncUp,1500);
 }
+/* сводка для учителя: активность, точность по темам, пробники (без текстов) */
+function buildSummary(){
+  const days=Object.keys(S.goal||{}).filter(k=>S.goal[k]>0).sort().slice(-60);
+  const topics=typeof KMAP!=="undefined"?KMAP.map(([t,,keys])=>{const m=topicMastery(keys);return [t,m==null?null:Math.round(m*100)/100,keys.reduce((a,k)=>a+(S.st[k]?.n||0),0)];}):[];
+  let fc=null;try{if(typeof forecast==="function"){const f=forecast();fc=[f.lo,f.hi];}}catch(e){}
+  return {last:S.last,days,topics,forecast:fc,orals:(S.orals||[]).slice(-5).map(o=>({t:o.t,s:o.s})),essays:(S.essayHist||[]).slice(-10),
+    errs:(S.errs||[]).slice(-10).map(e=>({k:e.kind,f:String(e.front).slice(0,90)})),badges:(S.badges||[]).length};
+}
 function serverData(){const d={...S};PRIVATE_KEYS.forEach(k=>delete d[k]);return d;}
 async function serverPull(){
   try{
@@ -106,7 +114,7 @@ async function syncDown(){
 }
 async function syncUp(leaving){
   saveT=null;
-  if(serverMode()&&SESSION){try{await api("save",{data:serverData()},{keepalive:!!leaving});}catch(e){}return;}
+  if(serverMode()&&SESSION){try{await api("save",{data:serverData(),summary:buildSummary()},{keepalive:!!leaving});}catch(e){}return;}
   if(!CAP.db||!UID)return;
   try{await CAP.db.doc(`data/users/${UID}/progress`).set({s:JSON.stringify(S),t:Date.now()});}catch(e){}
   leaguePush();
@@ -347,17 +355,22 @@ function award(id){
 }
 
 /* ── навигация ── */
-const TABS=[["home","HouseFill","Путь"],["train","PuzzlePieceFill","Практика"],["oral","MicrophoneFill","Устный"],["exam","ExamFill","Экзамен"],["me","UserFill","Профиль"]];
+const STUDENT_TABS=[["home","HouseFill","Путь"],["train","PuzzlePieceFill","Практика"],["oral","MicrophoneFill","Устный"],["exam","ExamFill","Экзамен"],["me","UserFill","Профиль"]];
+const TEACHER_TABS=[["class","UsersThreeFill","Класс"],["tasks","ListChecksFill","Задания"],["works","NotebookFill","Работы"],["me","UserFill","Профиль"]];
+const teacherView=()=>serverMode()&&!!SESSION?.user?.admin&&!S.asStudent;
+let TABS=STUDENT_TABS;
+function applyMode(){TABS=teacherView()?TEACHER_TABS:STUDENT_TABS;}
 let TAB="home";
+let HW=null;               // активное домашнее задание ученика
 let VIEW={};               // текущий экран: {cleanup,refreshOnCap}
 function cleanup(){try{VIEW.cleanup?.();}catch(e){}VIEW={};stopSay();}
 function go(tab,push=true){
-  cleanup();TAB=TABS.some(t=>t[0]===tab)?tab:"home";
+  cleanup();applyMode();HW=null;TAB=TABS.some(t=>t[0]===tab)?tab:TABS[0][0];
   document.body.classList.remove("focus");
   if(push&&location.hash!=="#"+TAB)history.replaceState(null,"","#"+TAB);
   render();scrollTo(0,0);
 }
-function render(){renderTabs();renderTop();(SCREENS[TAB]||SCREENS.home)();}
+function render(){applyMode();if(!TABS.some(t=>t[0]===TAB))TAB=TABS[0][0];renderTabs();renderTop();(SCREENS[TAB]||SCREENS.home)();}
 /* полноэкранный режим для уроков и тренажёров */
 function focusView(fn){cleanup();document.body.classList.add("focus");scrollTo(0,0);fn();}
 function backTo(tab=TAB){go(tab);}
@@ -417,6 +430,7 @@ function initRoom(){
 
 /* ── запуск ── */
 async function boot(){
+  if(location.hash.startsWith("#report="))return showReport(location.hash.slice(8));
   if(serverMode()&&!SESSION)return showAuth();
   loadLocal();
   const h=location.hash.slice(1);TAB=TABS.some(t=>t[0]===h)?h:"home";
@@ -424,6 +438,7 @@ async function boot(){
   if(serverMode()){
     try{const m=await api("me");setSession({token:m.token,user:m.user});SRV_LEFT=m.left;}catch(e){if(!SESSION)return;}
     if(await serverPull())render();
+    loadMine();
   }
   loadCaps();wakeSlovik();
   if(boot.done)return;boot.done=true;

@@ -20,6 +20,7 @@ SCREENS.home=function(){
      <button class="bubble" id="bub">${evening?"Огонёк гаснет! Позанимайся сегодня, чтобы сохранить стрик.":`Цель дня: ${GOAL} баллов, уже ${S.goal[t]||0}. Нажми на меня!`}</button>
    </div>
    ${evening?`<div class="warn">${ico("BellFill")}<div><b>Стрик под угрозой</b><br>До полуночи нужно решить хотя бы одно задание${S.freezes?`, иначе сработает заморозка (их ${S.freezes})`:""}.</div></div>`:""}
+   <div id="classBox"></div>
    <div class="count">
      <button class="card" data-go="oral" style="border:0;text-align:left">${dO==null?`<span class="mini">Собеседование</span><b>—</b><span class="mini">укажи дату</span>`:
        `<span class="mini">До собеседования</span><b>${Math.max(0,dO)}</b><span class="mini">${ruPlural(dO,"день","дня","дней")}</span>`}</button>
@@ -52,7 +53,7 @@ SCREENS.home=function(){
   $("#qExam").onclick=()=>go("exam");
   drawRoad();requestAnimationFrame(()=>$$("#path .ring circle[data-off]").forEach(c=>c.setAttribute("stroke-dashoffset",c.dataset.off)));
   VIEW.onResize=drawRoad;
-  leagueMini();
+  leagueMini();renderClassBox();
 };
 function drawRoad(){
   const w=$("#path");if(!w)return;const svg=w.querySelector("svg"),r=w.getBoundingClientRect();

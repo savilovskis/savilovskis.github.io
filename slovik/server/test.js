@@ -19,7 +19,7 @@ const call=async(b)=>{const r=await handler({httpMethod:"POST",body:JSON.stringi
   const b2=await call({a:"register",email:"b@b.ru",password:"87654321",name:"Боря",code:"KLASS9"});
   assert.equal((await call({a:"load",token:b2.token})).data,null);
   assert.equal((await call({a:"students",token:l.token})).error,"forbidden");
-  const st=await call({a:"students",token:t.token});assert.equal(st.list.length,3);assert.equal(st.list.find(x=>x.email==="a@b.ru").xp,120);
+  const st=await call({a:"students",token:t.token});assert.equal(st.list.length,2);assert.equal(st.list.find(x=>x.email==="a@b.ru").xp,120);
   // ИИ
   const f=await call({a:"ai",token:l.token,kind:"fast",prompt:"привет"});assert.equal(f.text,"ок");
   const g=await call({a:"ai",token:l.token,kind:"grade",prompt:"оцени",json:true});assert.equal(g.text,'{"s":1}');

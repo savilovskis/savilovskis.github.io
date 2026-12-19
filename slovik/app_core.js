@@ -41,7 +41,7 @@ let S=JSON.parse(JSON.stringify(DEF));
 const API=(window.SLOVIK_API||"").trim();
 let SESSION=null;try{SESSION=JSON.parse(localStorage.getItem("slovik:session")||"null");}catch(e){}
 const serverMode=()=>!!API&&!window.claude?.use;
-let SRV_LEFT={fast:0,grade:0,gradeOn:false,fastOn:false};
+let SRV_LEFT={fast:1,grade:1};   // с сервера: gradeOn/fastOn; пока неизвестно — пробуем
 async function api(a,body={},opt={}){
   let r,j={};
   try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:!!opt.keepalive,
@@ -140,14 +140,14 @@ const isClaude=m=>/^claude/.test(m);
 const inArtifact=()=>!!window.claude?.use;
 const keyFor=m=>(isClaude(m)?S.keyClaude:S.keyDeepseek)||S.apiKey||"";
 const apiKey=()=>keyFor(AI_CFG.fast);   // DeepSeek нужен для любой работы ИИ
-const hasClaudeKey=()=>serverMode()&&SESSION?!!SRV_LEFT.gradeOn:!!keyFor(AI_CFG.grade);
+const hasClaudeKey=()=>serverMode()&&SESSION?SRV_LEFT.gradeOn!==false:!!keyFor(AI_CFG.grade);
 function aiOn(){return !!CAP.sample||(serverMode()&&!!SESSION&&SRV_LEFT.fastOn!==false)||(!inArtifact()&&!!apiKey());}
 function aiTrack(model,inp,out){
   const u=S.aiUse||(S.aiUse={});const d=new Date().toISOString().slice(0,10);
   const m=u[model]||(u[model]={in:0,out:0,calls:0});m.in+=inp||0;m.out+=out||0;m.calls++;
   if(isClaude(model)){u.day===d?u.sonnet++:(u.day=d,u.sonnet=1);}save();
 }
-function sonnetLeft(){if(serverMode()&&SESSION)return SRV_LEFT.grade;const u=S.aiUse||{};const d=new Date().toISOString().slice(0,10);return AI_CFG.sonnetPerDay-(u.day===d?u.sonnet:0);}
+function sonnetLeft(){if(serverMode()&&SESSION)return 1;const u=S.aiUse||{};const d=new Date().toISOString().slice(0,10);return AI_CFG.sonnetPerDay-(u.day===d?u.sonnet:0);}
 function aiCost(){const u=S.aiUse||{};let c=0;for(const [m,[pi,po]] of Object.entries(AI_CFG.price)){const x=u[m];if(x)c+=(x.in*pi+x.out*po)/1e6;}return c;}
 /* кэш: одинаковый запрос второй раз не тратит токены */
 function hash(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length;}
@@ -202,7 +202,7 @@ async function aiJSON(prompt,kind="fast"){
     catch(e){if(e?.code==="not_granted")CAP.sample=null;throw e;}
   }
   if((serverMode()&&SESSION)||(apiKey()&&!inArtifact())){
-    if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;}}
+    if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;console.warn("Sonnet недоступен",e);if(e?.code==="grade_off")SRV_LEFT.gradeOn=false;try{toast("ShieldCheckFill","Проверил DeepSeek","Sonnet не ответил: "+(e?.code||e?.message||"ошибка"));}catch(x){}}}
     return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:900,temp:0.3}));
   }
   throw {code:"no_ai"};

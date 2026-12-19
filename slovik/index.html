@@ -95,6 +95,15 @@ input[type=email]{width:100%;border:2px solid var(--line);border-radius:16px;bac
 .pill.modeSw{gap:6px;font-size:14px;border:0;cursor:pointer;background:color-mix(in srgb,var(--plum) 14%,var(--card));color:var(--plum)}
 .pill.modeSw.on{background:var(--plum);color:#fff}
 @media (max-width:420px){.grid3{gap:8px}.stat b{font-size:19px}}
+
+/* защита от растягивания страницы длинными строками (почты, коды, названия) */
+html,body{overflow-x:clip;max-width:100%}
+#screen{min-width:0;overflow-wrap:anywhere}
+.spacer{min-width:0}
+.row>.spacer,.hwc .spacer,.stu-h .spacer,.cls-row .spacer{overflow:hidden}
+.kind{min-width:0;font-size:15px;line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:auto}
+.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}
+.heat tbody th{max-width:110px}
 </style>
 </head>
 <body>
@@ -166,7 +175,7 @@ p{margin:0 0 10px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chip.g,:root:not([data-theme=light]) .chip.c,:root:not([data-theme=light]) .chip.h,:root:not([data-theme=light]) .chip.s,:root:not([data-theme=light]) .chip.p{filter:brightness(1.6)}}
 .bar{height:12px;border-radius:99px;background:var(--card2);overflow:hidden}
 .bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),#7ACB5F);transition:width .5s cubic-bezier(.3,1.2,.4,1)}
-textarea,input[type=text],input[type=date],input[type=password],select{width:100%;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:12px 14px;font-size:16px;font-weight:600;outline:none}
+textarea,input[type=text],input[type=date],input[type=password],input[type=number],input[type=datetime-local],select{width:100%;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:12px 14px;font-size:16px;font-weight:600;outline:none}
 textarea{min-height:140px;resize:vertical;line-height:1.55}
 textarea:focus,input:focus,select:focus{border-color:var(--green)}
 label.f{display:block;font-weight:800;font-size:14px;margin:12px 0 6px}

@@ -87,7 +87,7 @@ async function studentCard(uid){
   const ex=(s.exams||[]).slice(-10),mx=e=>e.full?38:11;
   const sp=(TD.students||[]).find(x=>x.uid===uid)?.spend;
   $("#screen").innerHTML=`<div class="lhead"><button class="x" id="x" aria-label="Закрыть">${ico("XBold")}</button><b>${esc(c.name)}</b></div>
-   <div class="row" style="gap:12px;flex-wrap:nowrap;margin-bottom:12px"><span class="acc-a" style="width:54px;height:54px;font-size:24px">${esc(c.name[0].toUpperCase())}</span><div class="spacer"><h2 style="margin:0">${esc(c.name)}</h2><p class="mini" style="margin:0">${esc(c.email)} · ${esc(clsName(c.cls))}</p></div></div>
+   <div class="row" style="gap:12px;flex-wrap:nowrap;margin-bottom:12px"><span class="acc-a" style="width:54px;height:54px;font-size:24px">${esc(c.name[0].toUpperCase())}</span><div class="spacer"><h2 style="margin:0">${esc(c.name)}</h2><p class="mini" style="margin:0;overflow-wrap:anywhere">${esc(c.email)} · ${esc(clsName(c.cls))}</p></div></div>
    <div class="grid3">
     <div class="card stat"><span class="mini">Баллы</span><b>${s.xp||0}</b></div>
     <div class="card stat"><span class="mini">Стрик</span><b>${s.streak||0}</b></div>

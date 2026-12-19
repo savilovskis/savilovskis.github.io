@@ -86,7 +86,7 @@ function accountWire(){
 async function loadStudents(){
   const box=$("#studs");if(!box)return;
   try{
-    const {list}=await api("students");if(!box.isConnected)return;
+    const all=(await api("students")).list;if(!box.isConnected)return;const list=all.filter(s=>s.email!==SESSION.user.email);
     list.sort((a,b)=>(b.t||0)-(a.t||0));
     const ago=t=>{if(!t)return "ещё не занимался";const d=Math.floor((Date.now()-t)/864e5);return d<1?"сегодня":d===1?"вчера":`${d} ${ruPlural(d,"день","дня","дней")} назад`;};
     box.innerHTML=list.length?list.map((s,i)=>`<div class="stu">

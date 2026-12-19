@@ -180,7 +180,7 @@ const A = {
     if (!isAdmin(u)) throw new E("forbidden", 403);
     const users = (await store.range("user:")).map((r) => JSON.parse(r.v));
     const seen = Object.fromEntries((await store.range("seen:")).map((r) => [r.k.slice(5), JSON.parse(r.v)]));
-    return { list: users.map((x) => ({ name: x.name, email: x.email, created: x.created, ...(seen[x.uid] || {}) })) };
+    return { list: users.filter((x) => x.email !== u.email).map((x) => ({ name: x.name, email: x.email, created: x.created, ...(seen[x.uid] || {}) })) };
   },
   async reset(b, u) {
     if (!isAdmin(u)) throw new E("forbidden", 403);

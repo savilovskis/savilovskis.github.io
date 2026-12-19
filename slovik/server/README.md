@@ -10,7 +10,7 @@
    CREATE TABLE kv (k Utf8, v Utf8, PRIMARY KEY (k));
    ```
    Скопировать «Эндпоинт» базы: `grpcs://ydb.serverless.yandexcloud.net:2135/?database=/ru-central1/...`
-3. **Функция** `slovik-api`: среда Node.js 22, способ «ZIP-архив» (slovik-server.zip), точка входа `index.handler`, таймаут 120 с, память 256 МБ, сервисный аккаунт `slovik-fn`. Сделать функцию публичной.
+3. **Функция** `slovik-api`: среда Node.js 22, способ «ZIP-архив» (slovik-server.zip), точка входа `index.handler`, таймаут 300 с, память 256 МБ, сервисный аккаунт `slovik-fn`. Сделать функцию публичной.
 
 ## Переменные окружения функции
 
@@ -25,7 +25,7 @@
 | `CLAUDE_KEY` | ключ aizona для Claude Sonnet |
 
 Ключи и `TOKEN_SECRET` лучше подставить из Lockbox (раздел «Секреты Lockbox» в настройках версии функции): там они хранятся в зашифрованном виде.
-Необязательные: `MODEL_FAST`, `MODEL_GRADE`.
+Необязательные: `MODEL_FAST` (поставьте `claude-sonnet-5-5`, чтобы всё шло через Claude), `MODEL_GRADE`.
 
 ## Подключить к сайту
 

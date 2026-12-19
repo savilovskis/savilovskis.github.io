@@ -11,7 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 без размышлений";
+const VERSION = "2026-12-19 ждём ответа";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -154,33 +154,44 @@ const A = {
   },
   async ai(b, u) {
     const kind = b.kind === "grade" ? "grade" : "fast";
-    const model = CFG[kind], key = kind === "grade" ? ENV.CLAUDE_KEY : ENV.DEEPSEEK_KEY;
+    const model = CFG[kind], key = /^claude/.test(CFG[kind]) ? ENV.CLAUDE_KEY : ENV.DEEPSEEK_KEY;
     if (!key) throw new E(kind + "_off", 503);
     const prompt = String(b.prompt || "").slice(0, 24000);
     if (!prompt) throw new E("empty");
-    const max = Math.min(+b.max || 500, kind === "grade" ? 1000 : 3000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
+    let max = Math.min(+b.max || 500, 3000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
     const sys = b.json ? "Отвечай только валидным JSON без пояснений вокруг." : "";
     const claude = /^claude/.test(model);
     /* размышления выключаем: иначе модель тратит весь лимит на скрытые рассуждения и ответ обрывается */
-    const send = (noThink) => claude
+    const send = (noThink) => (claude
       ? fetch(CFG.base + "/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
           body: JSON.stringify({ model, max_tokens: max, ...(noThink ? { thinking: { type: "disabled" } } : {}), ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) })
       : fetch(CFG.base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
           body: JSON.stringify({ model, max_tokens: max, temperature: temp, ...(noThink ? { thinking: { type: "disabled" } } : {}),
             ...(noThink && b.json ? { response_format: { type: "json_object" } } : {}),
-            messages: (sys ? [{ role: "system", content: sys }] : []).concat({ role: "user", content: prompt }) }) });
-    let r = await send(true);
-    if (r.status === 400) { const t = await r.text(); console.log("ai 400 with noThink, retry:", t.slice(0, 300)); r = await send(false); }
-    if (r.status === 429) throw new E("rate_limited", 429);
-    if (!r.ok) { console.log("ai upstream", r.status, (await r.text()).slice(0, 300)); throw new E("upstream_" + r.status, 502); }
-    const j = await r.json();
-    let text, inp, out, stop, thought = 0;
-    if (claude) { text = (j.content || []).filter((c) => (!c.type || c.type === "text") && c.text).map((c) => c.text || "").join(""); thought = (j.content || []).filter((c) => c.type && c.type !== "text").length;
-      inp = j.usage?.input_tokens || 0; out = j.usage?.output_tokens || 0; stop = j.stop_reason; }
-    else { const m = j.choices?.[0]?.message || {}; text = m.content || ""; thought = (m.reasoning_content || m.reasoning || "").length;
-      inp = j.usage?.prompt_tokens || 0; out = j.usage?.completion_tokens || 0; stop = j.choices?.[0]?.finish_reason; }
-    console.log(JSON.stringify({ ai: model, max, in: inp, out, stop, textLen: text.length, thought }));
-    if (!text.trim()) throw new E(thought ? "only_thinking" : "empty_answer", 502);
+            messages: (sys ? [{ role: "system", content: sys }] : []).concat({ role: "user", content: prompt }) }) }));
+    /* ждём ответа до победного: до 4 попыток, пауза растёт; обрезанный ответ — повтор с большим лимитом */
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    let text = "", inp = 0, out = 0, stop, thought = 0, lastErr = "no_answer", noThink = true;
+    for (let i = 0; i < 4; i++) {
+      if (i) await sleep([0, 2000, 5000, 10000][i]);
+      let r;
+      try { r = await send(noThink); } catch (e) { lastErr = "network"; console.log("ai network", String(e)); continue; }
+      if (r.status === 400 && noThink) { console.log("ai 400 with noThink:", (await r.text()).slice(0, 300)); noThink = false; i--; continue; }
+      if (r.status === 429 || r.status >= 500) { lastErr = "upstream_" + r.status; console.log("ai retry", r.status, (await r.text()).slice(0, 200)); continue; }
+      if (!r.ok) { console.log("ai upstream", r.status, (await r.text()).slice(0, 300)); throw new E("upstream_" + r.status, 502); }
+      const j = await r.json();
+      if (claude) { text = (j.content || []).filter((c) => (!c.type || c.type === "text") && c.text).map((c) => c.text || "").join(""); thought = (j.content || []).filter((c) => c.type && c.type !== "text").length;
+        inp = j.usage?.input_tokens || 0; out = j.usage?.output_tokens || 0; stop = j.stop_reason; }
+      else { const m = j.choices?.[0]?.message || {}; text = m.content || ""; thought = (m.reasoning_content || m.reasoning || "").length;
+        inp = j.usage?.prompt_tokens || 0; out = j.usage?.completion_tokens || 0; stop = j.choices?.[0]?.finish_reason; }
+      console.log(JSON.stringify({ ai: model, try: i + 1, max, in: inp, out, stop, textLen: text.length, thought }));
+      const cut = stop === "max_tokens" || stop === "length";
+      if (text.trim() && !(cut && b.json)) break;
+      lastErr = text.trim() ? "cut" : thought ? "only_thinking" : "empty_answer";
+      if (cut) max = Math.min(max * 2, 4000);
+      if (i === 3 && text.trim()) break;   // последний шанс: отдаём что есть, клиент вытащит целые баллы
+    }
+    if (!text.trim()) throw new E(lastErr, 502);
     return { text, stop, usage: { model, in: inp, out } };
   },
   /* учитель */

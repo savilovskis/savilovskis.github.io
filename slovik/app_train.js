@@ -293,7 +293,7 @@ async function gradeEssay(ex,text,box,onScore,strict=false){
     if(!strict)sendWork({kind:"essay",title:"Сочинение · "+ex.title,question:ex.essay,text,crit:[["СК1","Ответ на вопрос",+j.ck1||0,1],["СК2","Примеры и пояснения",+j.ck2||0,4],["СК3","Логичность",+j.ck3||0,2],["СК4","Композиция",+j.ck4||0,1]],total:sc,max:8});
     if(HW?.kind==="trainer"&&HW.ref==="essay")hwFinish(sc,8);
     if(!strict&&!CAP.sample&&hasClaudeKey()&&sonnetLeft()>0){const b=document.createElement("button");b.className="btn ghost sm";b.style.marginTop="10px";
-      b.innerHTML=`${ico("ShieldCheckFill")} Проверить строже <span class="mini">(осталось ${sonnetLeft()} сегодня)</span>`;b.onclick=()=>gradeEssay(ex,text,box,onScore,true);box.appendChild(b);}
+      b.innerHTML=`${ico("ShieldCheckFill")} Проверить строже`;b.onclick=()=>gradeEssay(ex,text,box,onScore,true);box.appendChild(b);}
   }catch(e){selfGrade(box,"Сочинение",[["СК1","Дан ответ на вопрос",1],["СК2","Два примера из текста с пояснениями",4],["СК3","Нет логических ошибок",2],["СК4","Есть вступление, основная часть и вывод",1]],onScore);}
 }
 function showCrit(box,title,rows,comment,isAI){

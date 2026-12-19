@@ -27,10 +27,9 @@ const call=async(b)=>{const r=await handler({httpMethod:"POST",body:JSON.stringi
   // custom questions
   await call({a:"cqAdd",token:T,cls:"KLASS9",q:"2+2?",opts:["4","5"],ans:0});assert.equal((await call({a:"mine",token:A})).cq.length,1);
   assert.equal((await call({a:"cqAdd",token:T,cls:"KLASS9",q:"x",opts:["1"],ans:0})).error,"bad_question");
-  // limits + spend
-  await call({a:"setLimit",token:T,uid:anya.uid,fast:1,grade:0});
-  assert((await call({a:"ai",token:A,kind:"fast",prompt:"p"})).ok);assert.equal((await call({a:"ai",token:A,kind:"fast",prompt:"p2"})).error,"fast_limit");
-  st=await call({a:"students",token:T});assert.equal(st.list.find(x=>x.name==="Аня").spend.fn,1);
+  // ИИ без дневных лимитов
+  for(let i=0;i<8;i++)assert((await call({a:"ai",token:A,kind:"fast",prompt:"p"+i})).ok);
+  st=await call({a:"students",token:T});assert.equal(st.list.find(x=>x.name==="Аня").spend,undefined);
   // student card + move
   const card=await call({a:"student",token:T,uid:anya.uid});assert.equal(card.subs.length,1);assert.equal(card.subs[0].text,undefined);
   await call({a:"moveStudent",token:T,uid:anya.uid,code:cl.class.code});assert.equal((await call({a:"mine",token:A})).hw.length,0);

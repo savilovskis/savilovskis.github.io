@@ -72,6 +72,7 @@ function accountCard(){
       <label class="f" for="pn">Новый пароль</label><input type="password" id="pn" autocomplete="new-password" minlength="8">
       <p class="aerr" id="perr" role="alert"></p>
       <button class="btn sm" id="pgo">Сохранить пароль</button></details>
+    <p class="mini" style="margin:10px 0 0;opacity:.6">Версия ${esc(window.SLOVIK_BUILD||"")}</p>
   </div>${u.admin&&S.asStudent?`<div class="card warn-s"><div class="row"><span class="spacer"><b>Вы в режиме ученика</b><br><span class="mini">Так задания видят ваши ученики</span></span><button class="btn sm" id="asT">${ico("UsersThreeFill")} Режим учителя</button></div></div>`:""}`;
 }
 function accountWire(){

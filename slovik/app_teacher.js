@@ -1,8 +1,8 @@
 /* ═══════════ Словик: режим учителя ═══════════
    Класс (пульс, тепловая карта, ученики), карточка ученика, задания и контрольные,
-   проверка работ, свои вопросы, классы, расходы на ИИ, выгрузка в Excel, ссылка для родителей. */
+   проверка работ, свои вопросы, классы, выгрузка в Excel, ссылка для родителей. */
 
-const TD={students:null,classes:[],month:"",limits:{},cls:"all"};
+const TD={students:null,classes:[],cls:"all"};
 const TOPIC_SHORT=["Изложение","Синтаксис","Пунктуация","Орфография","Нормы","Задание 10","Выразит.","Лексика","Сочинение","Словарные","Ударения","Чтение","Беседа","Монолог"];
 const clsName=c=>TD.classes.find(x=>x.code===c)?.name||c||"—";
 const inCls=s=>TD.cls==="all"||s.cls===TD.cls;
@@ -12,7 +12,7 @@ const pct=m=>m==null?"—":Math.round(m*100)+"%";
 
 async function loadStudents(force){
   if(TD.students&&!force)return TD.students;
-  const r=await api("students");TD.students=r.list;TD.classes=r.classes||[];TD.month=r.month;TD.limits=r.limits||{};
+  const r=await api("students");TD.students=r.list;TD.classes=r.classes||[];
   return TD.students;
 }
 function clsChips(onPick){
@@ -85,7 +85,6 @@ async function studentCard(uid){
   const s=c.seen||{},today=dkey(),days=new Set(s.days||[]);
   const cal=Array.from({length:35},(_,i)=>{const d=new Date();d.setDate(d.getDate()-34+i);return dkey(d);});
   const ex=(s.exams||[]).slice(-10),mx=e=>e.full?38:11;
-  const sp=(TD.students||[]).find(x=>x.uid===uid)?.spend;
   $("#screen").innerHTML=`<div class="lhead"><button class="x" id="x" aria-label="Закрыть">${ico("XBold")}</button><b>${esc(c.name)}</b></div>
    <div class="row" style="gap:12px;flex-wrap:nowrap;margin-bottom:12px"><span class="acc-a" style="width:54px;height:54px;font-size:24px">${esc(c.name[0].toUpperCase())}</span><div class="spacer"><h2 style="margin:0">${esc(c.name)}</h2><p class="mini" style="margin:0;overflow-wrap:anywhere">${esc(c.email)} · ${esc(clsName(c.cls))}</p></div></div>
    <div class="grid3">
@@ -104,9 +103,6 @@ async function studentCard(uid){
     <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" id="msgGo">Отправить</button><button class="btn sm ghost" id="pr">${ico("StarFill")} Похвалить</button></div>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn sm ghost" id="plink">${ico("LinkBold")} Ссылка для родителей</button><button class="btn sm ghost" id="pw">${ico("LockSimpleFill")} Новый пароль</button></div>
     ${TD.classes.length>1?`<label class="f" for="mv">Класс</label><select id="mv">${TD.classes.map(k=>`<option value="${esc(k.code)}" ${k.code===c.cls?"selected":""}>${esc(k.name)}</option>`).join("")}</select>`:""}
-    <label class="f">Лимит ИИ в день</label>
-    <div class="grid2"><label class="mini">DeepSeek, запросов<input type="number" id="lf" min="0" max="2000" value="${c.lim.fast}"></label><label class="mini">Sonnet, проверок<input type="number" id="lg" min="0" max="100" value="${c.lim.grade}"></label></div>
-    <p class="mini" style="margin:6px 0 0">За ${TD.month||"месяц"}: ${sp?`DeepSeek ${sp.fn||0} запр., Sonnet ${sp.gn||0} пров., ≈ $${spendUsd(sp).toFixed(3)}`:"ИИ не использовал"}</p>
    </div>`;
   $("#x").onclick=()=>backTo("class");
   $$("[data-w]").forEach(b=>b.onclick=()=>reviewWork(b.dataset.w,()=>studentCard(uid)));
@@ -116,15 +112,12 @@ async function studentCard(uid){
     try{const r=await api("reset",{email:c.email});await ask("Новый пароль",`${c.name}: ${r.password}\nПередайте его ученику, потом он сможет сменить его в профиле.`,[["Готово","",true]]);}catch(e){toast("XBold","Не получилось",authErr(e),"var(--coral)");}};
   $("#plink").onclick=async()=>{try{const {rt}=await api("parentLink",{uid});const url=location.origin+location.pathname+"#report="+rt;await shareLink(url,`Отчёт: ${c.name}`);}catch(e){toast("XBold","Не получилось",authErr(e),"var(--coral)");}};
   $("#mv")&&($("#mv").onchange=async e=>{try{await api("moveStudent",{uid,code:e.target.value});TD.students=null;toast("CheckBold","Ученик переведён",clsName(e.target.value));}catch(x){toast("XBold","Не получилось",authErr(x),"var(--coral)");}});
-  const saveLim=async()=>{try{await api("setLimit",{uid,fast:+$("#lf").value,grade:+$("#lg").value});toast("CheckBold","Лимит сохранён");}catch(e){toast("XBold","Не получилось",authErr(e),"var(--coral)");}};
-  $("#lf").onchange=saveLim;$("#lg").onchange=saveLim;
 }
 async function shareLink(url,title){
   if(navigator.share){try{await navigator.share({title,url});return;}catch(e){if(e?.name==="AbortError")return;}}
   try{await navigator.clipboard.writeText(url);toast("CopyFill","Ссылка скопирована","действует 60 дней");}
   catch(e){await ask("Ссылка для родителей",url,[["Готово","",true]]);}
 }
-const spendUsd=sp=>{const P=AI_CFG.price,f=P[AI_CFG.fast]||[0,0],g=P[AI_CFG.grade]||[0,0];return ((sp.fi||0)*f[0]+(sp.fo||0)*f[1]+(sp.gi||0)*g[0]+(sp.go||0)*g[1])/1e6;};
 
 /* ── 3. Задания: домашки, контрольные, свои вопросы ── */
 SCREENS.tasks=async function(){
@@ -276,19 +269,18 @@ async function reviewWork(key,back){
   };
 }
 
-/* ── 5. Профиль учителя: классы, расходы на ИИ, выгрузка, режим ученика ── */
+/* ── 5. Профиль учителя: классы, выгрузка, режим ученика ── */
 async function teacherMe(){
   $("#screen").innerHTML=`${accountCard()}
    <h2>Классы и коды</h2><div class="card" id="clsBox"><p class="mini">Загружаю…</p></div>
-   <h2>Расходы на ИИ</h2><div class="card" id="spBox"><p class="mini">Загружаю…</p></div>
-   <h2>Выгрузка</h2><div class="card"><p class="mini" style="margin-top:0">Таблица для Excel: ученики, баллы, активность, пробники и точность по темам.</p><button class="btn sm" id="csv">${ico("ListChecksFill")} Скачать для Excel</button></div>
+   <h2>Выгрузка</h2><div class="card"><p class="mini" style="margin-top:0">Красиво оформленная таблица Excel: ученики, баллы, активность, пробники и точность по темам.</p><button class="btn sm" id="csv">${ico("ListChecksFill")} Скачать Excel</button></div>
    <h2>Режим ученика</h2><div class="card"><p class="mini" style="margin-top:0">Пройдите задания так, как их видят ученики. Ваш прогресс не попадает в списки класса.</p><button class="btn sm ghost" id="asStu">${ico("SmileyFill")} Пройти как ученик</button></div>`;
   accountWire();
   let list;try{list=await loadStudents(true);}catch(e){$("#clsBox").innerHTML=`<p class="mini">${esc(authErr(e))}</p>`;return;}
   if(TAB!=="me")return;
   const counts=c=>list.filter(s=>s.cls===c).length;
   const drawCls=()=>{$("#clsBox").innerHTML=`${TD.classes.map(c=>`<div class="cls-row"><div class="spacer"><b>${esc(c.name)}</b><span class="mini">${counts(c.code)} ${ruPlural(counts(c.code),"ученик","ученика","учеников")}</span></div><button class="codebtn" data-code="${esc(c.code)}" aria-label="Скопировать код ${esc(c.code)}">${esc(c.code)} ${ico("CopyFill")}</button><button class="x" data-ren="${esc(c.code)}" aria-label="Переименовать">${ico("PencilSimpleFill")}</button></div>`).join("")}
-    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><input type="text" id="ncls" maxlength="40" placeholder="Название, например 9Б"><button class="btn sm" id="addCls">Создать</button></div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><input type="text" id="ncls" maxlength="40" placeholder="Название, например 9Б"><button class="btn sm" id="addCls" style="flex:none;white-space:nowrap">Создать</button></div>
     <p class="mini" style="margin:8px 0 0">Ученик вводит код при регистрации и попадает в этот класс.</p>`;
     $$("[data-code]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.code);toast("CopyFill","Код скопирован",b.dataset.code);}catch(e){toast("CopyFill",b.dataset.code,"запишите код");}});
     $$("[data-ren]").forEach(b=>b.onclick=async()=>{const c=TD.classes.find(x=>x.code===b.dataset.ren);
@@ -298,19 +290,91 @@ async function teacherMe(){
       catch(e){toast("XBold","Не получилось",authErr(e),"var(--coral)");}};
   };
   drawCls();
-  const rows=list.filter(s=>s.spend).sort((a,b)=>spendUsd(b.spend)-spendUsd(a.spend)),tot=rows.reduce((a,s)=>a+spendUsd(s.spend),0);
-  $("#spBox").innerHTML=`<p class="mini" style="margin-top:0">За ${TD.month}: всего ≈ <b>$${tot.toFixed(3)}</b> по вашим ценам шлюза. Лимит по умолчанию: ${TD.limits.fast} запросов DeepSeek и ${TD.limits.grade} проверок Sonnet в день на ученика; свой лимит можно поставить в карточке ученика.</p>
-    ${rows.length?rows.map(s=>`<div class="srow"><span>${esc(s.name)}</span><span class="mini">DeepSeek ${s.spend.fn||0} · Sonnet ${s.spend.gn||0}</span><b>$${spendUsd(s.spend).toFixed(3)}</b></div>`).join(""):`<p class="mini">В этом месяце ИИ ещё не использовали.</p>`}`;
-  $("#csv").onclick=()=>exportCsv(list);
+  $("#csv").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await exportXlsx(list);}finally{b.disabled=false;}};
   $("#asStu").onclick=()=>{S.asStudent=true;save();go("home");toast("SmileyFill","Режим ученика","вернуться можно в профиле");};
 }
-function exportCsv(list){
-  const head=["Ученик","Почта","Класс","Баллы","Стрик","Последнее занятие","Дней активности за 30 дней","Пробники (последние)","Прогноз",...TOPIC_SHORT];
+
+/* ── выгрузка в Excel: шапка с логотипом, плитки-итоги, таблица с цветовой шкалой ── */
+async function exportXlsx(list){
+  const L=list.filter(inCls).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"ru"));
+  const now=new Date(),dateTxt=now.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}),timeTxt=now.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+  const clsLabel=TD.cls==="all"?(TD.classes.length>1?"Все классы":clsName(TD.classes[0]?.code)):clsName(TD.cls);
+  const teacher=SESSION?.user?.name||"";
+  let logo=null;try{const r=await fetch("img/icon.png",{cache:"force-cache"});if(r.ok)logo=new Uint8Array(await r.arrayBuffer());}catch(e){}
+  const G="4FA83B",GD="3A8429",GS="E8F3DF",ZEB="F4F9F0",LINE="D5E3CB",HON="EFAE1E",INK="2B2B2B",MUT="6B7A63";
+  const bk=XL.book({title:"Словик: отчёт по классу"});
+  const NC=24;  // колонок в таблице класса
+
+  const banner=(sh,lastCol,title,sub)=>{
+    sh.rowH[0]=42;sh.rowH[1]=24;sh.rowH[2]=5;sh.rowH[3]=12;
+    sh.set(0,0,null,{bg:G});sh.set(1,0,null,{bg:G});
+    sh.band(0,1,lastCol,title,{b:1,sz:22,c:"FFFFFF",bg:G,ind:1});
+    sh.band(1,1,lastCol,sub,{sz:11,c:"E8F3DF",bg:G,ind:1});
+    sh.band(2,0,lastCol,null,{bg:HON});
+    sh.logo={col:0,row:0,dx:Math.round((sh.cols[0]*7+5-66)/2),dy:9,w:66,h:66};
+  };
+  const head={b:1,c:"FFFFFF",bg:GD,h:"center",wrap:1,bl:["thin","FFFFFF"],br:["thin","FFFFFF"]};
+
+  /* лист 1: класс */
+  const s1=bk.sheet("Класс");
+  s1.cols=[30,38,17,9,9,14,18,12,12,24,...TOPIC_SHORT.map(()=>13)];
+  banner(s1,NC-1,"Словик · отчёт по классу",`${clsLabel}  ·  учеников: ${L.length}${teacher?`  ·  учитель: ${teacher}`:""}  ·  выгружено ${dateTxt}, ${timeTxt}`);
+
+  const topAvg=TOPIC_SHORT.map((_,i)=>{const v=L.map(s=>s.topics?.[i]?.[1]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;});
+  const known=topAvg.map((m,i)=>[i,m]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
+  const allAvg=known.length?known.reduce((a,x)=>a+x[1],0)/known.length:null;
+  const act7=L.filter(s=>s.t&&Date.now()-s.t<7*864e5).length;
+  const fcs=L.filter(s=>s.forecast).map(s=>(s.forecast[0]+s.forecast[1])/2),fcAvg=fcs.length?fcs.reduce((a,b)=>a+b,0)/fcs.length:null;
+  const tiles=[[0,1,"Учеников",L.length],[2,6,"Занимались за 7 дней",`${act7} из ${L.length}`],[7,9,"Средняя точность по темам",allAvg==null?"—":Math.round(allAvg*100)+"%"],
+    [10,13,"Слабее всего",known.length?`${TOPIC_SHORT[known[0][0]]} · ${Math.round(known[0][1]*100)}%`:"—"],[14,17,"Сильнее всего",known.length?`${TOPIC_SHORT[known[known.length-1][0]]} · ${Math.round(known[known.length-1][1]*100)}%`:"—"],
+    [18,NC-1,"Ожидаемая оценка на ОГЭ",fcAvg==null?"—":String(gradeOf(Math.round(fcAvg))[1])]];
+  s1.rowH[4]=18;s1.rowH[5]=36;s1.rowH[6]=12;
+  tiles.forEach(([a,b,lab,val])=>{
+    s1.band(4,a,b,lab,{sz:9,c:MUT,bg:GS,h:"center",v:"bottom",bl:["thick","FFFFFF"],br:["thick","FFFFFF"]});
+    s1.band(5,a,b,val,{b:1,sz:18,c:GD,bg:GS,h:"center",bl:["thick","FFFFFF"],br:["thick","FFFFFF"],bb:["medium",G]});
+  });
+
+  const HR=7;s1.rowH[HR]=40;
+  ["Ученик","Почта","Класс","Баллы","Стрик","Последнее занятие","Статус","Активных дней за 30","Прогноз оценки","Последние пробники",...TOPIC_SHORT].forEach((t,c)=>s1.set(HR,c,t,head));
   const d30=new Date();d30.setDate(d30.getDate()-30);const from=dkey(d30);
-  const q=v=>{const s=String(v??"");return /[;"\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
-  const rows=list.filter(inCls).map(s=>[s.name,s.email,clsName(s.cls),s.xp||0,s.streak||0,s.t?new Date(s.t).toLocaleDateString("ru-RU"):"",(s.days||[]).filter(x=>x>=from).length,
-    (s.exams||[]).slice(-5).map(e=>`${e.s}/${e.full?38:11}`).join(" "),s.forecast?`${gradeOf(s.forecast[0])[1]}-${gradeOf(s.forecast[1])[1]}`:"",...TOPIC_SHORT.map((_,i)=>{const m=s.topics?.[i]?.[1];return m==null?"":Math.round(m*100);})]);
-  const csv="\ufeff"+[head,...rows].map(r=>r.map(q).join(";")).join("\r\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`slovik-${dkey()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
-  toast("CheckBold","Таблица скачана","откройте её в Excel или Numbers");
+  L.forEach((s,i)=>{
+    const r=HR+1+i,bg=i%2?ZEB:"FFFFFF",bb=["thin",LINE],base={bg,bb,v:"center"},ctr={...base,h:"center"};
+    s1.rowH[r]=24;
+    const days=s.t?Math.floor((Date.now()-s.t)/864e5):null;
+    const [stTxt,stBg,stC]=days==null?["Не заходил","FCE6DD","B53E1A"]:days<=1?["Занимается","DCEFD0",GD]:days<=6?["Был на неделе","FDF2D3","9A6B05"]:["Давно не заходил","FCE6DD","B53E1A"];
+    s1.set(r,0,s.name,{...base,b:1,ind:1});s1.set(r,1,s.email,{...base,c:MUT,sz:10});s1.set(r,2,clsName(s.cls),ctr);
+    s1.set(r,3,s.xp||0,{...ctr,b:1,fmt:"0"});s1.set(r,4,s.streak||0,{...ctr,fmt:"0"});
+    s1.set(r,5,s.t?new Date(s.t).toLocaleDateString("ru-RU"):"—",ctr);
+    s1.set(r,6,stTxt,{...ctr,b:1,c:stC,bg:stBg,bb});
+    s1.set(r,7,(s.days||[]).filter(x=>x>=from).length,{...ctr,fmt:"0"});
+    s1.set(r,8,s.forecast?`${gradeOf(s.forecast[0])[1]}–${gradeOf(s.forecast[1])[1]}`:"—",ctr);
+    s1.set(r,9,(s.exams||[]).slice(-5).map(e=>`${e.s}/${e.full?38:11}`).join("  ")||"—",{...ctr,sz:10});
+    TOPIC_SHORT.forEach((_,k)=>{const m=s.topics?.[k]?.[1];m==null?s1.set(r,10+k,"—",{...ctr,c:"A5B09D"}):s1.set(r,10+k,m,{...ctr,fmt:"0%",b:1});});
+  });
+  const last=HR+L.length;
+  if(!L.length){s1.band(HR+1,0,NC-1,"Пока нет учеников. Раздайте им код класса из профиля.",{c:MUT,h:"center",i:1});s1.rowH[HR+1]=34;}
+  else s1.cf.push({ref:`${XL.ref(HR+1,10)}:${XL.ref(last,NC-1)}`});
+  s1.band(last+2,0,NC-1,"Цвет точности по темам: от красного (слабо) через жёлтый к зелёному (уверенно). Прогноз считается по тренировкам и пробникам ученика.",{i:1,sz:9,c:MUT});
+  s1.freeze={x:1,y:HR+1};
+
+  /* лист 2: пробники */
+  const s2=bk.sheet("Пробники");s2.tab=HON;s2.landscape=false;
+  s2.cols=[30,17,14,22,10,12,14];
+  banner(s2,6,"Словик · пробники",`${clsLabel}  ·  выгружено ${dateTxt}`);
+  s2.rowH[4]=40;
+  ["Ученик","Класс","Дата","Вид","Баллы","Максимум","Результат"].forEach((t,c)=>s2.set(4,c,t,head));
+  let r2=5,i2=0;
+  L.forEach(s=>(s.exams||[]).forEach(e=>{
+    const mx=e.full?38:11,bg=i2++%2?ZEB:"FFFFFF",bb=["thin",LINE],base={bg,bb,v:"center"},ctr={...base,h:"center"};
+    s2.rowH[r2]=22;
+    s2.set(r2,0,s.name,{...base,b:1,ind:1});s2.set(r2,1,clsName(s.cls),ctr);s2.set(r2,2,e.d||"—",ctr);s2.set(r2,3,e.full?"Полный вариант":"Тестовая часть",ctr);
+    s2.set(r2,4,e.s,{...ctr,b:1,fmt:"0"});s2.set(r2,5,mx,{...ctr,fmt:"0"});s2.set(r2,6,e.s/mx,{...ctr,fmt:"0%",b:1});r2++;
+  }));
+  if(r2===5){s2.band(5,0,6,"Пробники пока никто не проходил.",{c:MUT,h:"center",i:1});s2.rowH[5]=34;}
+  else{s2.cf.push({ref:`G6:G${r2}`});s2.freeze={y:5};}
+
+  const blob=await bk.build(logo);
+  const safe=String(clsLabel).replace(/[^\p{L}\p{N} .-]/gu,"").trim()||"класс";
+  XL.download(blob,`Словик - ${safe} - ${dkey()}.xlsx`);
+  toast("CheckBold","Таблица скачана","откройте в Excel, Numbers или Google Таблицах");
 }

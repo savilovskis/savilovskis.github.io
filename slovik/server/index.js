@@ -7,17 +7,15 @@
      DEEPSEEK_KEY   ключ aizona для DeepSeek
      CLAUDE_KEY     ключ aizona для Claude Sonnet
      YDB_CONNECTION строка подключения к YDB: grpcs://ydb.serverless.yandexcloud.net:2135/?database=/ru-central1/...
-   Необязательные: ALLOWED_ORIGIN, MODEL_FAST, MODEL_GRADE, LIMIT_FAST (по умолч. 200), LIMIT_GRADE (6). */
+   Необязательные: ALLOWED_ORIGIN, MODEL_FAST, MODEL_GRADE. */
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 учитель";
+const VERSION = "2026-12-19 без лимитов";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
   grade: ENV.MODEL_GRADE || "claude-sonnet-5-5",
-  limFast: +(ENV.LIMIT_FAST || 200),
-  limGrade: +(ENV.LIMIT_GRADE || 6),
   origin: ENV.ALLOWED_ORIGIN || "*",
 };
 
@@ -160,9 +158,6 @@ const A = {
     if (!key) throw new E(kind + "_off", 503);
     const prompt = String(b.prompt || "").slice(0, 24000);
     if (!prompt) throw new E("empty");
-    const dk = "use:" + u.uid + ":" + today(), use = (await getJ(dk)) || { fast: 0, grade: 0, in: 0, out: 0 };
-    const lim = await limitsOf(u.uid);
-    if (use[kind] >= lim[kind]) throw new E(kind + "_limit", 429);
     const max = Math.min(+b.max || 500, kind === "grade" ? 500 : 1000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
     const sys = b.json ? "Отвечай только валидным JSON без пояснений вокруг." : "";
     let r, text, inp = 0, out = 0;
@@ -178,21 +173,15 @@ const A = {
     const j = await r.json();
     if (/^claude/.test(model)) { text = (j.content || []).map((c) => c.text || "").join(""); inp = j.usage?.input_tokens || 0; out = j.usage?.output_tokens || 0; }
     else { text = j.choices?.[0]?.message?.content || ""; inp = j.usage?.prompt_tokens || 0; out = j.usage?.completion_tokens || 0; }
-    use[kind]++; use.in += inp; use.out += out; await putJ(dk, use);
-    const mk = "usem:" + today().slice(0, 7) + ":" + u.uid, mu = (await getJ(mk)) || {};
-    const k2 = kind === "grade" ? "g" : "f"; mu[k2 + "n"] = (mu[k2 + "n"] || 0) + 1; mu[k2 + "i"] = (mu[k2 + "i"] || 0) + inp; mu[k2 + "o"] = (mu[k2 + "o"] || 0) + out; await putJ(mk, mu);
-    return { text, usage: { model, in: inp, out }, left: { fast: lim.fast - use.fast, grade: lim.grade - use.grade } };
+    return { text, usage: { model, in: inp, out } };
   },
   /* учитель */
   async students(b, u) {
     needAdmin(u);
     const users = (await store.range("user:")).map((r) => JSON.parse(r.v));
     const seen = Object.fromEntries((await store.range("seen:")).map((r) => [r.k.slice(5), JSON.parse(r.v)]));
-    const month = today().slice(0, 7);
-    const spend = Object.fromEntries((await store.range("usem:" + month + ":")).map((r) => [r.k.split(":")[2], JSON.parse(r.v)]));
-    const lims = Object.fromEntries((await store.range("lim:")).map((r) => [r.k.slice(4), JSON.parse(r.v)]));
-    return { month, classes: await allClasses(), limits: { fast: CFG.limFast, grade: CFG.limGrade },
-      list: users.filter((x) => x.email !== u.email).map((x) => ({ ...(seen[x.uid] || {}), name: x.name, email: x.email, uid: x.uid, cls: clsOf(x), created: x.created, spend: spend[x.uid] || null, lim: lims[x.uid] || null })) };
+    return { classes: await allClasses(),
+      list: users.filter((x) => x.email !== u.email).map((x) => ({ ...(seen[x.uid] || {}), name: x.name, email: x.email, uid: x.uid, cls: clsOf(x), created: x.created })) };
   },
   async student(b, u) {
     needAdmin(u);
@@ -200,7 +189,7 @@ const A = {
     if (!x) throw new E("no_user", 404);
     const subs = (await store.range("sub:" + x.uid + ":")).map((r) => ({ key: r.k, ...JSON.parse(r.v), text: undefined })).reverse().slice(0, 30);
     const msgs = (await store.range("msg:" + x.uid + ":")).map((r) => JSON.parse(r.v)).reverse().slice(0, 20);
-    return { seen: (await getJ("seen:" + x.uid)) || {}, name: x.name, email: x.email, cls: clsOf(x), uid: x.uid, subs, msgs, lim: await limitsOf(x.uid) };
+    return { seen: (await getJ("seen:" + x.uid)) || {}, name: x.name, email: x.email, cls: clsOf(x), uid: x.uid, subs, msgs };
   },
   /* классы */
   async classAdd(b, u) {
@@ -223,13 +212,6 @@ const A = {
     x.cls = c.code; await putJ("user:" + x.email, x);
     const sn = await getJ("seen:" + x.uid); if (sn) { sn.cls = c.code; await putJ("seen:" + x.uid, sn); }
     return {};
-  },
-  async setLimit(b, u) {
-    needAdmin(u);
-    const uid = String(b.uid || ""); if (!(await userByUid(uid))) throw new E("no_user", 404);
-    const f = Math.max(0, Math.min(2000, +b.fast)), g = Math.max(0, Math.min(100, +b.grade));
-    await putJ("lim:" + uid, { fast: Number.isFinite(f) ? f : CFG.limFast, grade: Number.isFinite(g) ? g : CFG.limGrade });
-    return { lim: await limitsOf(uid) };
   },
   /* домашние задания и контрольные */
   async hwAdd(b, u) {
@@ -344,10 +326,8 @@ const A = {
   },
 };
 async function left(u) {
-  const use = (await getJ("use:" + u.uid + ":" + today())) || { fast: 0, grade: 0 }, lim = await limitsOf(u.uid);
-  return { fast: lim.fast - use.fast, grade: lim.grade - use.grade, gradeOn: !!ENV.CLAUDE_KEY, fastOn: !!ENV.DEEPSEEK_KEY };
+  return { fast: 1, grade: 1, gradeOn: !!ENV.CLAUDE_KEY, fastOn: !!ENV.DEEPSEEK_KEY };
 }
-async function limitsOf(uid) { const l = (await getJ("lim:" + uid)) || {}; return { fast: l.fast ?? CFG.limFast, grade: l.grade ?? CFG.limGrade }; }
 /* классы: основной код из INVITE_CODE и коды, созданные учителем */
 async function classByCode(code) {
   if (!code) return null;

@@ -25,7 +25,7 @@
 | `CLAUDE_KEY` | ключ aizona для Claude Sonnet |
 
 Ключи и `TOKEN_SECRET` лучше подставить из Lockbox (раздел «Секреты Lockbox» в настройках версии функции): там они хранятся в зашифрованном виде.
-Необязательные: `LIMIT_FAST` (по умолчанию 200 запросов к DeepSeek в день на ученика), `LIMIT_GRADE` (6 проверок Sonnet в день), `MODEL_FAST`, `MODEL_GRADE`.
+Необязательные: `MODEL_FAST`, `MODEL_GRADE`.
 
 ## Подключить к сайту
 

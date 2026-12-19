@@ -11,7 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 ждём ответа";
+const VERSION = "2026-12-19 between_tools";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -161,10 +161,10 @@ const A = {
     let max = Math.min(+b.max || 500, 3000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
     const sys = b.json ? "Отвечай только валидным JSON без пояснений вокруг." : "";
     const claude = /^claude/.test(model);
-    /* размышления выключаем: иначе модель тратит весь лимит на скрытые рассуждения и ответ обрывается */
+    /* размышления выключаем (у Claude Sonnet 5.5 — режим between_tools: без инструментов он отвечает сразу): иначе модель тратит весь лимит на скрытые рассуждения и ответ обрывается */
     const send = (noThink) => (claude
       ? fetch(CFG.base + "/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-          body: JSON.stringify({ model, max_tokens: max, ...(noThink ? { thinking: { type: "disabled" } } : {}), ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) })
+          body: JSON.stringify({ model, max_tokens: max, ...(noThink ? { thinking: { type: "between_tools" } } : {}), ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) })
       : fetch(CFG.base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
           body: JSON.stringify({ model, max_tokens: max, temperature: temp, ...(noThink ? { thinking: { type: "disabled" } } : {}),
             ...(noThink && b.json ? { response_format: { type: "json_object" } } : {}),

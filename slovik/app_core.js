@@ -378,6 +378,7 @@ const SCREENS={};
 
 function renderTabs(){
   const dot=S.errs.length>0||S.wrongQ.length>0;
+  $("#tabs").style.setProperty("--n",TABS.length);
   $("#tabs").innerHTML=`<div class="brand"><img src="img/icon.png" alt="">Словик</div>`+TABS.map(([k,i,l])=>
     `<button data-t="${k}" ${TAB===k?'aria-current="page"':""}>${ico(i)}<span>${l}</span>${k==="train"&&dot?'<span class="dot" aria-label="есть ошибки на повтор"></span>':""}</button>`).join("");
   $$("#tabs button").forEach(b=>b.onclick=()=>{sTap();go(b.dataset.t);});
@@ -392,13 +393,16 @@ function renderTop(bump){
       <circle cx="25" cy="25" r="22" fill="none" stroke="var(--honey)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-g)}" style="transition:stroke-dashoffset .8s"/></svg>
    </button>
    <div class="stats">
-    <button class="pill" id="streakBtn" aria-label="Стрик ${S.streak} ${ruPlural(S.streak,"день","дня","дней")}" style="${evening?"opacity:.55":""}">
+    ${serverMode()&&SESSION?.user?.admin?`<button class="pill modeSw ${teacherView()?"":"on"}" id="modeSw" aria-pressed="${!teacherView()}" aria-label="${teacherView()?"Показать, как видит ученик":"Вернуться в режим учителя"}">${ico(teacherView()?"SmileyFill":"UsersThreeFill")}<span>${teacherView()?"Как ученик":"Учитель"}</span></button>`:""}
+    ${teacherView()?"":`<button class="pill" id="streakBtn" aria-label="Стрик ${S.streak} ${ruPlural(S.streak,"день","дня","дней")}" style="${evening?"opacity:.55":""}">
       <span class="${bump?"bump":""}" style="color:${alive?"#F07A1A":"var(--muted)"}">${ico("FireFill")}</span>${S.streak}</button>
     <span class="pill" aria-label="Заморозки стрика">${ico("SnowflakeFill")}<span style="color:var(--sky-d)">${S.freezes}</span></span>
-    <span class="pill" aria-label="Баллы"><span class="${bump?"bump":""}" style="color:var(--sky)">${ico("DiamondFill")}</span>${S.points}</span>
+    <span class="pill" aria-label="Баллы"><span class="${bump?"bump":""}" style="color:var(--sky)">${ico("DiamondFill")}</span>${S.points}</span>`}
     <claude-share></claude-share>
    </div>`;
-  $("#streakBtn").onclick=streakDialog;$("#avaBtn").onclick=()=>go("me");
+  $("#streakBtn")&&($("#streakBtn").onclick=streakDialog);$("#avaBtn").onclick=()=>go("me");
+  $("#modeSw")&&($("#modeSw").onclick=()=>{sTap();const toStudent=teacherView();S.asStudent=toStudent;save();go(toStudent?"home":"class");
+    toast(toStudent?"SmileyFill":"UsersThreeFill",toStudent?"Режим ученика":"Режим учителя",toStudent?"так задания видят ученики":"класс, задания и работы");});
 }
 async function streakDialog(){
   const ok=await ask(`Стрик: ${S.streak} ${ruPlural(S.streak,"день","дня","дней")}`,

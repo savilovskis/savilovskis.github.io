@@ -26,6 +26,7 @@ const call=async(b)=>{const r=await handler({httpMethod:"POST",body:JSON.stringi
   await call({a:"ai",token:l.token,kind:"grade",prompt:"оцени2"});
   assert.equal((await call({a:"ai",token:l.token,kind:"grade",prompt:"оцени3"})).text,'{"s":1}');
   assert.equal(calls[0].h.Authorization,"Bearer kd");assert.equal(calls[1].h["x-api-key"],"kc");assert(calls[1].url.endsWith("/v1/messages"));
+  assert.equal(calls[1].b.temperature,undefined);assert.equal(typeof calls[0].b.temperature,"number");
   // смена пароля отзывает старые токены, сброс учителем
   const pw=await call({a:"password",token:l.token,old:"12345678",password:"newpass99"});assert(pw.token);
   assert.equal((await call({a:"load",token:l.token})).s,401);

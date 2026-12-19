@@ -11,7 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 без лимитов";
+const VERSION = "2026-12-19 sonnet без temperature";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -163,7 +163,7 @@ const A = {
     let r, text, inp = 0, out = 0;
     if (/^claude/.test(model)) {
       r = await fetch(CFG.base + "/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model, max_tokens: max, temperature: temp, ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) });
+        body: JSON.stringify({ model, max_tokens: max, ...(sys ? { system: sys } : {}), messages: [{ role: "user", content: prompt }] }) });
     } else {
       r = await fetch(CFG.base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
         body: JSON.stringify({ model, max_tokens: max, temperature: temp, messages: (sys ? [{ role: "system", content: sys }] : []).concat({ role: "user", content: prompt }) }) });

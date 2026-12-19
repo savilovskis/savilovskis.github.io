@@ -164,7 +164,7 @@ async function gateway(model,prompt,{json=false,max=500,temp=0.7}={}){
   let r,text,inp,out;
   if(isClaude(model)){
     r=await fetch(AI_CFG.base+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":keyFor(model),"anthropic-version":"2023-06-01"},
-      body:JSON.stringify({model,max_tokens:max,temperature:temp,...(sys?{system:sys}:{}),messages:[{role:"user",content:prompt}]})});
+      body:JSON.stringify({model,max_tokens:max,...(sys?{system:sys}:{}),messages:[{role:"user",content:prompt}]})});
   }else{
     r=await fetch(AI_CFG.base+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+keyFor(model)},
       body:JSON.stringify({model,max_tokens:max,temperature:temp,messages:(sys?[{role:"system",content:sys}]:[]).concat({role:"user",content:prompt})})});

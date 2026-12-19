@@ -11,7 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
-const VERSION = "2026-12-19 sonnet без temperature";
+const VERSION = "2026-12-19 длинные ответы";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -158,7 +158,7 @@ const A = {
     if (!key) throw new E(kind + "_off", 503);
     const prompt = String(b.prompt || "").slice(0, 24000);
     if (!prompt) throw new E("empty");
-    const max = Math.min(+b.max || 500, kind === "grade" ? 500 : 1000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
+    const max = Math.min(+b.max || 500, kind === "grade" ? 1000 : 3000), temp = Math.max(0, Math.min(1, +b.temp || 0.5));
     const sys = b.json ? "Отвечай только валидным JSON без пояснений вокруг." : "";
     let r, text, inp = 0, out = 0;
     if (/^claude/.test(model)) {

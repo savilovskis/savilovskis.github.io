@@ -176,20 +176,29 @@ async function gateway(model,prompt,{json=false,max=500,temp=0.7}={}){
   else{text=j.choices?.[0]?.message?.content||"";inp=j.usage?.prompt_tokens;out=j.usage?.completion_tokens;}
   aiTrack(model,inp,out);aiCache.set(key,text);return text;
 }
-const parseJSON=t=>JSON.parse(t.replace(/^[\s\S]*?```(json)?/,m=>m.includes("```")?"":m).replace(/```[\s\S]*$/,"").replace(/^[^{\[]*/,"").trim());
+function parseJSON(t){
+  const body=String(t||"").replace(/^[\s\S]*?```(json)?/,m=>m.includes("```")?"":m).replace(/```[\s\S]*$/,"").replace(/^[^{\[]*/,"").trim();
+  try{return JSON.parse(body);}catch(e){}
+  /* ответ обрезан по длине: забираем все целые пары «ключ: значение» */
+  const o={};let n=0;
+  for(const m of body.matchAll(/"([A-Za-z_0-9]+)"\s*:\s*(-?\d+(?:\.\d+)?|"(?:[^"\\]|\\.)*")/g)){try{o[m[1]]=JSON.parse(m[2]);n++;}catch(e){}}
+  const arr=body.match(/"n"\s*:\s*\[([\s\S]*)/);if(arr)o.n=[...arr[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x=>{try{return JSON.parse('"'+x[1]+'"');}catch(e){return x[1];}});
+  if(!n)throw {code:"bad_json"};
+  return o;
+}
 /* Проверка в две ступени. Судья (Sonnet) возвращает только баллы и пометки:
    короткий выход — самая дорогая часть у Sonnet. Тексты для ученика пишет DeepSeek. */
 async function gradeTwoStage(prompt){
   const schema=(prompt.match(/Верни JSON (\{[\s\S]*\})\s*$/)||[])[1]||"";
   const judge=prompt.replace(AI_TONE+"\n","").replace(/Верни JSON \{[\s\S]*\}\s*$/,"")+
     `\nТы только эксперт-судья. Верни JSON с теми же полями-баллами, что в образце: ${schema.replace(/"[a-z_]*comment":"[^"]*"/g,"").replace(/,\s*}/,"}")}`+
-    `, и полем "n": до 8 пометок по 3-12 слов (конкретная ошибка с цитатой или удача). Никакого текста для ученика.`;
-  const j=parseJSON(await gateway(AI_CFG.grade,judge,{json:true,max:450,temp:0.2}));
+    `, и полем "n": до 5 пометок по 4-10 слов (конкретная ошибка с короткой цитатой или удача). Сначала все баллы, потом "n". Никакого текста для ученика, без пробелов и переносов в JSON.`;
+  const j=parseJSON(await gateway(AI_CFG.grade,judge,{json:true,max:700,temp:0.2}));
   const keys=[...schema.matchAll(/"([a-z_]*comment)":"([^"]*)"/g)];
   if(keys.length){
     const scores=Object.fromEntries(Object.entries(j).filter(([k])=>k!=="n"));
     try{
-      const c=parseJSON(await gateway(AI_CFG.fast,`${AI_TONE}\nЭксперт проверил работу ученика по критериям ОГЭ. Баллы: ${JSON.stringify(scores)}.\nПометки эксперта: ${(j.n||[]).join("; ")||"нет"}.\nНапиши ученику отзыв только на основе баллов и пометок, ничего не придумывай. Поля: ${keys.map(k=>`${k[1]} (${k[2]})`).join("; ")}.\nВерни JSON {${keys.map(k=>`"${k[1]}":"..."`).join(",")}}`,{json:true,max:600}));
+      const c=parseJSON(await gateway(AI_CFG.fast,`${AI_TONE}\nЭксперт проверил работу ученика по критериям ОГЭ. Баллы: ${JSON.stringify(scores)}.\nПометки эксперта: ${(j.n||[]).join("; ")||"нет"}.\nНапиши ученику отзыв только на основе баллов и пометок, ничего не придумывай. Поля: ${keys.map(k=>`${k[1]} (${k[2]})`).join("; ")}.\nВерни JSON {${keys.map(k=>`"${k[1]}":"..."`).join(",")}}`,{json:true,max:1500}));
       keys.forEach(([,k])=>j[k]=c[k]||"");
     }catch(e){keys.forEach(([,k])=>j[k]=(j.n||[]).join(". "));}
   }
@@ -203,13 +212,13 @@ async function aiJSON(prompt,kind="fast"){
   }
   if((serverMode()&&SESSION)||(apiKey()&&!inArtifact())){
     if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;console.warn("Sonnet недоступен",e);if(e?.code==="grade_off")SRV_LEFT.gradeOn=false;try{toast("ShieldCheckFill","Проверил DeepSeek","Sonnet не ответил: "+(e?.code||e?.message||"ошибка"));}catch(x){}}}
-    return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:900,temp:0.3}));
+    return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:2500,temp:0.3}));
   }
   throw {code:"no_ai"};
 }
 async function aiText(prompt){
   if(CAP.sample){const r=await CAP.sample(prompt,{modelTier:"default"});return r.text;}
-  if((serverMode()&&SESSION)||(apiKey()&&!inArtifact()))return await gateway(AI_CFG.fast,prompt,{max:450});
+  if((serverMode()&&SESSION)||(apiKey()&&!inArtifact()))return await gateway(AI_CFG.fast,prompt,{max:1500});
   throw {code:"no_ai"};
 }
 const AI_TONE="Ты Словик, добрый пушистый помощник-хомяк, который готовит девятиклассника к ОГЭ и итоговому собеседованию по русскому языку. Пиши по-русски, просто, тепло и по делу, без длинного тире.";

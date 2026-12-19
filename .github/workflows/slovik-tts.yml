@@ -1,0 +1,30 @@
+name: "Словик: озвучка SpeechKit"
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["slovik/data.js", "slovik/bank.js", "slovik/tools/tts.mjs"]
+permissions:
+  contents: write
+concurrency: slovik-tts
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Озвучить новые тексты
+        env:
+          SPEECHKIT_API_KEY: ${{ secrets.SPEECHKIT_API_KEY }}
+          SPEECHKIT_VOICE: ${{ vars.SPEECHKIT_VOICE }}
+        run: |
+          if [ -z "$SPEECHKIT_API_KEY" ]; then echo "::error::Добавьте секрет SPEECHKIT_API_KEY в Settings → Secrets and variables → Actions"; exit 1; fi
+          node slovik/tools/tts.mjs
+      - name: Сохранить mp3 в репозиторий
+        run: |
+          git config user.name "slovik-bot"
+          git config user.email "slovik-bot@users.noreply.github.com"
+          git add slovik/audio
+          git diff --cached --quiet || (git commit -m "Словик: озвучка SpeechKit" && git push)

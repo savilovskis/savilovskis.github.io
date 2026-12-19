@@ -44,7 +44,7 @@ function feedback(ok,el){if(ok){sOk();buzz(15);}else{sBad();buzz([30,40,30]);el?
 
 /* ── 15. Запятые тапом ── */
 function tComma(){focusView(()=>{
-  const set=shuffle(COMMAS).slice(0,8);let i=0,right=0;
+  const set=fresh("comma",COMMAS,8,x=>x.s);let i=0,right=0;
   const draw=()=>{
     const it=set[i],w=it.s.split(" "),on=new Set();
     $("#screen").innerHTML=tHead("Запятые тапом",i,set.length)+`
@@ -65,7 +65,7 @@ function tComma(){focusView(()=>{
 
 /* ── 16. Подчеркни основу ── */
 function tBase(){focusView(()=>{
-  const set=shuffle(BASES).slice(0,6);let i=0,right=0;
+  const set=fresh("base",BASES,6,x=>x.s);let i=0,right=0;
   const draw=()=>{
     const it=set[i],w=it.s.split(" "),P=new Set(),K=new Set();let mode="p";
     $("#screen").innerHTML=tHead("Подчеркни основу",i,set.length)+`
@@ -90,7 +90,7 @@ function tBase(){focusView(()=>{
 
 /* ── 17. Состав слова ── */
 function tMorph(){focusView(()=>{
-  const set=shuffle(MORPH).slice(0,6);let i=0,right=0;
+  const set=fresh("morph",MORPH,6,x=>x.w);let i=0,right=0;
   const NAMES={п:"Приставка",к:"Корень",с:"Суффикс",о:"Окончание"};
   const draw=()=>{
     const it=set[i],L=[...it.w],lab=L.map(()=>null);let mode="к",zero=false;
@@ -118,7 +118,7 @@ function tMorph(){focusView(()=>{
 
 /* ── 18. Свайп-режим ── */
 function tSwipe(kind){focusView(()=>{
-  const src=kind==="nn"?SWIPE_NN:SWIPE_NE,set=shuffle(src).slice(0,15),title=kind==="nn"?"Н или НН":"НЕ слитно или раздельно";
+  const src=kind==="nn"?SWIPE_NN:SWIPE_NE,set=fresh("swipe_"+kind,src,15,x=>x.w),title=kind==="nn"?"Н или НН":"НЕ слитно или раздельно";
   let i=0,right=0,t0=Date.now();
   const opts=kind==="nn"?["н","нн"]:["слитно","раздельно"];
   const draw=()=>{
@@ -146,7 +146,7 @@ function tSwipe(kind){focusView(()=>{
 
 /* ── 19. Найди ошибку ── */
 function tFindErr(){focusView(()=>{
-  const set=shuffle(FINDERR).slice(0,6);let i=0,right=0;
+  const set=fresh("finderr",FINDERR,6,x=>x.s);let i=0,right=0;
   const draw=()=>{
     const it=set[i],w=it.s.split(" "),E=[].concat(it.e);
     $("#screen").innerHTML=tHead("Найди ошибку",i,set.length)+`
@@ -167,7 +167,7 @@ function tFindErr(){focusView(()=>{
 
 /* ── 23. Мини-диктант ── */
 function tDictation(){focusView(()=>{
-  const set=shuffle(DICTATION).slice(0,4);let i=0,right=0;
+  const set=fresh("dict",DICTATION,4,x=>x);let i=0,right=0;
   const draw=()=>{
     const s=set[i];
     $("#screen").innerHTML=tHead("Мини-диктант",i,set.length)+`
@@ -217,7 +217,7 @@ function tVocab(){focusView(()=>{
 
 /* ── 13. Тренажёр сжатия ── */
 function tCompress(){focusView(()=>{
-  const it=pick(COMPRESS),n0=words(it.t).length;
+  const it=fresh("compress",COMPRESS,1,x=>x.t)[0],n0=words(it.t).length;
   $("#screen").innerHTML=tHead("Тренажёр сжатия",0,1)+`
    <p class="qt">Сожми абзац. Приём: <span class="chip p">${esc(it.m)}</span></p>
    <div class="read" style="font-size:17px">${esc(it.t)}</div><p class="mini">В исходном абзаце ${n0} слов. Хорошее сжатие короче на треть или больше и сохраняет главное.</p>
@@ -311,7 +311,7 @@ function selfGrade(box,title,crit,onScore){
 
 /* ── 3. Ударения ── */
 function tStress(){focusView(()=>{
-  const set=shuffle(STRESS).slice(0,15);let i=0,right=0;
+  const set=fresh("stress",STRESS,15,x=>x[0]);let i=0,right=0;
   const draw=()=>{
     if(i>=set.length)return tDone("Ударения",right,set.length,right*2);
     const [ok,bad]=set[i],opts=shuffle([ok,bad]);
@@ -332,7 +332,7 @@ function tStress(){focusView(()=>{
 
 /* ── 4. Разметка пауз и логических ударений ── */
 function tPause(){focusView(()=>{
-  const src=pick(PAUSE_TEXTS);
+  const src=fresh("pause",PAUSE_TEXTS,1,x=>x)[0];
   const toks=[];src.split(" ").forEach(t=>{if(t==="|")toks[toks.length-1].p=1;else{const st=/^\*.*\*[,.]?$/.test(t);toks.push({w:t.replace(/\*/g,""),s:st?1:0,p:0});}});
   const P=new Set(),A=new Set();
   $("#screen").innerHTML=tHead("Разметка текста",0,0)+`

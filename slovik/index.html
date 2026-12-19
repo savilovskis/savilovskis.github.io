@@ -40,6 +40,22 @@ img{display:block;max-width:100%}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px;border-radius:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .aiuse{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.aiuse>div{background:var(--soft,rgba(127,127,127,.08));border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+
+/* вход и кабинет */
+.auth{max-width:420px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 4px 40px;text-align:left}
+.auth h1{text-align:center;margin:6px 0 4px}.auth>p.mini{text-align:center}
+.auth-ava{width:130px;margin:0 auto;display:block}
+.aseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card2);padding:4px;border-radius:18px;margin:18px 0 4px}
+.aseg button{width:100%;justify-content:center;border:0;background:none;box-shadow:none;padding:10px;border-radius:14px;font:inherit;font-weight:800;color:var(--muted);min-height:44px;cursor:pointer}
+.aseg button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line)}
+.auth .btn{width:100%;margin-top:14px}
+input[type=email]{width:100%;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:12px 14px;font-size:16px;font-weight:600;color:var(--ink);font-family:inherit}
+.aerr{color:var(--coral);font-weight:700;font-size:14px;min-height:1em;margin:10px 0 0}
+.acc{margin-bottom:14px}.acc .row{flex-wrap:nowrap;gap:12px}
+.acc-a{width:44px;height:44px;flex:none;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px}
+.pwd{margin-top:10px}.pwd summary{cursor:pointer;font-weight:800;color:var(--muted);padding:6px 0}
+.stu{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.stu:last-child{border:0}
+.stu-m{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--muted);margin-top:4px}.stu-m .ico{width:14px;height:14px}
 </style>
 </head>
 <body>
@@ -300,13 +316,16 @@ dialog::backdrop{background:rgba(20,20,10,.45)}
 <dialog id="dlg"></dialog>
 <canvas id="confetti"></canvas>
 
+<script src="config.js"></script>
 <script src="icons.gen.js"></script>
 <script src="data.js"></script>
+<script src="bank.js"></script>
 <script src="app_core.js"></script>
 <script src="app_lesson.js"></script>
 <script src="app_train.js"></script>
 <script src="app_oral.js"></script>
 <script src="app_exam.js"></script>
+<script src="app_auth.js"></script>
 <script src="app_me.js"></script>
 </body>
 </html>

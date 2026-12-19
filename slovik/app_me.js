@@ -6,15 +6,15 @@ const KMAP=[
  ["Пунктуация","Часть 2",["punkt","t_comma","exam_4","exam_5"],()=>tComma()],
  ["Орфография","Часть 2",["orfo","t_nn","t_ne","t_morph","t_dict","exam_6"],()=>tSwipe("nn")],
  ["Нормы","Часть 2",["t_err","exam_7","exam_8"],()=>tFindErr()],
- ["Анализ текста","Задание 10",["exam_10"],()=>startExam(Math.floor(Math.random()*EXAMS.length),false,25)],
+ ["Анализ текста","Задание 10",["exam_10"],()=>startExam(freshIdx("exam",EXAMS.length),false,25)],
  ["Выразительность","Задание 11",["vyraz","exam_11"],()=>startModule(5)],
  ["Лексика","Задание 12",["leksika","exam_12"],()=>startModule(4)],
  ["Сочинение","Задание 13",["essay","soch"],()=>tEssay()],
  ["Словарные слова","Грамотность",["t_vocab"],()=>tVocab()],
  ["Ударения","Собеседование",["t_stress"],()=>tStress()],
- ["Чтение вслух","Собеседование",["o_read","t_pause"],()=>oralRun(ORAL_SETS[0],"read")],
- ["Беседа","Собеседование",["o_talk"],()=>oralRun(ORAL_SETS[0],"talk")],
- ["Монолог","Собеседование",["o_mono"],()=>oralRun(ORAL_SETS[0],"mono")]
+ ["Чтение вслух","Собеседование",["o_read","t_pause"],()=>oralRun(ORAL_SETS[freshIdx("oral",ORAL_SETS.length)],"read")],
+ ["Беседа","Собеседование",["o_talk"],()=>oralRun(ORAL_SETS[freshIdx("oral",ORAL_SETS.length)],"talk")],
+ ["Монолог","Собеседование",["o_mono"],()=>oralRun(ORAL_SETS[freshIdx("oral",ORAL_SETS.length)],"mono")]
 ];
 function topicMastery(keys){let n=0,s=0;keys.forEach(k=>{const m=mastery(k),c=S.st[k]?.n||0;if(m!=null){s+=m*Math.min(c,20);n+=Math.min(c,20);}});return n?s/n:null;}
 const mColor=m=>m==null?"var(--muted)":m<.5?"var(--coral)":m<.75?"var(--honey)":"var(--green)";
@@ -44,7 +44,7 @@ function buildPlan(){
     const date=new Date();date.setDate(date.getDate()+d);const items=[];
     const w1=weak[(d*2)%weak.length],w2=weak[(d*2+1)%weak.length];
     items.push([w1.k[0],w1.k[1],w1.k[3]]);
-    if(dO!=null&&dO-d>=0&&dO-d<=45)items.push(["Собеседование",d%3===2?"полный прогон":"чтение или монолог",d%3===2?()=>oralRun(ORAL_SETS[d%ORAL_SETS.length],"full"):()=>oralRun(ORAL_SETS[0],d%2?"mono":"read")]);
+    if(dO!=null&&dO-d>=0&&dO-d<=45)items.push(["Собеседование",d%3===2?"полный прогон":"чтение или монолог",d%3===2?()=>oralRun(ORAL_SETS[d%ORAL_SETS.length],"full"):()=>oralRun(ORAL_SETS[freshIdx("oral",ORAL_SETS.length)],d%2?"mono":"read")]);
     else items.push([w2.k[0],w2.k[1],w2.k[3]]);
     if(date.getDay()===6)items.push(["Пробник ОГЭ",dE!=null&&dE-d<=60?"полный, 235 минут":"тестовая часть",()=>go("exam")]);
     items.push(["Словарные слова","5 минут повтора",()=>tVocab()]);
@@ -56,7 +56,7 @@ function buildPlan(){
 SCREENS.me=function(){
   const f=forecast(),gLo=gradeOf(f.lo),gHi=gradeOf(f.hi),plan=buildPlan();
   const DOW=["вс","пн","вт","ср","чт","пт","сб"];
-  $("#screen").innerHTML=`
+  $("#screen").innerHTML=`${accountCard()}
    <div class="hero" style="grid-template-columns:96px minmax(0,1fr);align-items:center">
     <img src="${IMG("main")}" alt="" class="bob" style="width:96px"><div><h1 style="margin:0">Профиль</h1><p class="lede" style="margin:0">${S.points} баллов · стрик ${S.streak} · ${S.badges.length} ${ruPlural(S.badges.length,"значок","значка","значков")}</p></div></div>
 
@@ -86,14 +86,15 @@ SCREENS.me=function(){
    <div class="card">
     <div class="sw"><span>Звуки</span><button id="swS" aria-pressed="${S.sound}" aria-label="Звуки"></button></div>
     <div class="sw"><span>Вибрация на телефоне</span><button id="swH" aria-pressed="${S.haptic}" aria-label="Вибрация"></button></div>
-    <div class="sw" style="border:0"><span>Проверка ИИ<br><span class="mini">${CAP.sample?"Работает через Claude":inArtifact()?"Подключится при первой проверке, если разрешишь":apiKey()?(hasClaudeKey()?`DeepSeek для объяснений, Sonnet для баллов в пробнике (осталось ${Math.max(0,sonnetLeft())} из ${AI_CFG.sonnetPerDay} сегодня)`:"Работает через DeepSeek, добавь ключ Sonnet для строгой проверки"):(S.keyClaude?"Добавь ключ DeepSeek: без него ИИ не включится":"Добавь ключи API шлюза для своего сайта")}</span></span><span class="chip ${aiOn()?"g":""}">${aiOn()?"включена":"выключена"}</span></div>
-    ${inArtifact()?"":`<p class="mini" style="margin:10px 0 0">Ключи шлюза aizona хранятся только в этом браузере.</p>
+    <div class="sw" style="border:0"><span>Проверка ИИ<br><span class="mini">${CAP.sample?"Работает через Claude":serverMode()&&SESSION?(SRV_LEFT.fastOn?`DeepSeek для объяснений${SRV_LEFT.gradeOn?`, Sonnet для баллов (осталось ${Math.max(0,SRV_LEFT.grade)} сегодня)`:""}`:"Учитель ещё не подключил ИИ на сервере"):inArtifact()?"Подключится при первой проверке, если разрешишь":apiKey()?(hasClaudeKey()?`DeepSeek для объяснений, Sonnet для баллов в пробнике (осталось ${Math.max(0,sonnetLeft())} из ${AI_CFG.sonnetPerDay} сегодня)`:"Работает через DeepSeek, добавь ключ Sonnet для строгой проверки"):(S.keyClaude?"Добавь ключ DeepSeek: без него ИИ не включится":"Добавь ключи API шлюза для своего сайта")}</span></span><span class="chip ${aiOn()?"g":""}">${aiOn()?"включена":"выключена"}</span></div>
+    ${inArtifact()||serverMode()?"":`<p class="mini" style="margin:10px 0 0">Ключи шлюза aizona хранятся только в этом браузере.</p>
     <label class="f" for="kd">Ключ DeepSeek (объяснения и тренажёры)</label><input type="password" id="kd" value="${esc(S.keyDeepseek||S.apiKey||"")}" autocomplete="off" placeholder="sk-…">
     <label class="f" for="kc">Ключ Claude Sonnet (баллы в пробнике)</label><input type="password" id="kc" value="${esc(S.keyClaude||"")}" autocomplete="off" placeholder="sk-…">
     ${apiKey()&&!hasClaudeKey()?`<p class="mini">Без ключа Sonnet пробник тоже проверяет DeepSeek.</p>`:""}`}
-    ${!inArtifact()&&S.aiUse&&Object.keys(AI_CFG.price).some(m=>S.aiUse[m])?`<div class="aiuse">${Object.keys(AI_CFG.price).map(m=>{const x=S.aiUse[m]||{in:0,out:0,calls:0};return `<div><b>${isClaude(m)?"Sonnet":"DeepSeek"}</b><span class="mini">${x.calls} ${ruPlural(x.calls,"вызов","вызова","вызовов")} · ${((x.in+x.out)/1000).toFixed(1)} тыс. токенов</span></div>`;}).join("")}<div><b>Всего</b><span class="mini">≈ $${aiCost().toFixed(4)}</span></div></div>`:""}
+    ${!inArtifact()&&!serverMode()&&S.aiUse&&Object.keys(AI_CFG.price).some(m=>S.aiUse[m])?`<div class="aiuse">${Object.keys(AI_CFG.price).map(m=>{const x=S.aiUse[m]||{in:0,out:0,calls:0};return `<div><b>${isClaude(m)?"Sonnet":"DeepSeek"}</b><span class="mini">${x.calls} ${ruPlural(x.calls,"вызов","вызова","вызовов")} · ${((x.in+x.out)/1000).toFixed(1)} тыс. токенов</span></div>`;}).join("")}<div><b>Всего</b><span class="mini">≈ $${aiCost().toFixed(4)}</span></div></div>`:""}
    </div>
    <button class="btn ghost" id="reset" style="margin-top:14px">Начать курс заново</button>`;
+  accountWire();
   $$(".km").forEach(b=>b.onclick=()=>KMAP[+b.dataset.i][3]());
   $("#dO").onchange=e=>{S.dates.oral=e.target.value;save();SCREENS.me();};
   $("#dE").onchange=e=>{S.dates.oge=e.target.value;save();SCREENS.me();};

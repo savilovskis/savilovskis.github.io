@@ -81,7 +81,7 @@ function startFix(){
 }
 function startModule(i){
   const m=MODULES[i];
-  runQuiz({title:`${m.n}. ${m.title}`,items:shuffle(m.questions.map((q,qi)=>({q,mid:m.id,qi}))),module:m});
+  runQuiz({title:`${m.n}. ${m.title}`,items:fresh("mod_"+m.id,m.questions.map((q,qi)=>({q,mid:m.id,qi})),10,x=>String(x.qi)),module:m});
 }
 
 /* ── движок урока ── */

@@ -7,6 +7,16 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ico=(n,c="")=>`<span class="ico ${c}" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor">${ICONS[n]||""}</svg></span>`;
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+/* выдаёт n элементов, которых ученик ещё не видел; когда всё пройдено, круг начинается заново */
+function fresh(name,arr,n,key=x=>JSON.stringify(x)){
+  S.seen=S.seen||{};const seen=new Set(S.seen[name]||[]);const id=x=>hash(key(x));
+  let unseen=shuffle(arr.filter(x=>!seen.has(id(x))));
+  if(unseen.length<n){S.seen[name]=[];unseen=unseen.concat(shuffle(arr.filter(x=>!unseen.includes(x))));}
+  const out=unseen.slice(0,n);
+  S.seen[name]=(S.seen[name]||[]).concat(out.map(id)).slice(-600);save();
+  return out;
+}
+const freshIdx=(name,len)=>fresh(name,Array.from({length:len},(_,i)=>i),1,String)[0];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const norm=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[^а-яa-z0-9 -]/g," ").replace(/\s+/g," ").trim();
 const words=s=>norm(s).split(" ").filter(Boolean);
@@ -27,13 +37,42 @@ const DEF={v:3,points:0,streak:0,last:null,freezes:1,goal:{},week:{},st:{},best:
  srs:{},exams:[],orals:[],sound:true,haptic:true,dates:{oral:"2027-02-10",oge:""},apiKey:"",lizhKey:"",keyClaude:"",keyDeepseek:"",aiUse:{},dayTask:{},drafts:{},
  essayHist:[],izlHist:[],duels:{w:0,l:0}};
 let S=JSON.parse(JSON.stringify(DEF));
-const LS="slovik:v3";
-function loadLocal(){try{const r=localStorage.getItem(LS);if(r)S=Object.assign(JSON.parse(JSON.stringify(DEF)),JSON.parse(r));}catch(e){}}
+/* ── свой сервер (Yandex Cloud Function): вход, кабинет, прогресс, ИИ ── */
+const API=(window.SLOVIK_API||"").trim();
+let SESSION=null;try{SESSION=JSON.parse(localStorage.getItem("slovik:session")||"null");}catch(e){}
+const serverMode=()=>!!API&&!window.claude?.use;
+let SRV_LEFT={fast:0,grade:0,gradeOn:false,fastOn:false};
+async function api(a,body={},opt={}){
+  let r,j={};
+  try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:!!opt.keepalive,
+    body:JSON.stringify({a,token:SESSION?.token,...body})});j=await r.json();}catch(e){j={ok:false,error:"network"};}
+  if(!j.ok){if(j.error==="auth"&&a!=="login")logout(true);throw {code:j.error||"server_"+r?.status};}
+  return j;
+}
+function setSession(s){SESSION=s;try{s?localStorage.setItem("slovik:session",JSON.stringify(s)):localStorage.removeItem("slovik:session");}catch(e){}}
+let LS="slovik:v3";
+const PRIVATE_KEYS=["apiKey","lizhKey","keyClaude","keyDeepseek"];
+function loadLocal(){
+  LS=serverMode()&&SESSION?.user?"slovik:v3:"+SESSION.user.uid:"slovik:v3";
+  S=JSON.parse(JSON.stringify(DEF));
+  try{const r=localStorage.getItem(LS);if(r)S=Object.assign(JSON.parse(JSON.stringify(DEF)),JSON.parse(r));}catch(e){}
+}
 let saveT=null;
 function save(){
+  S._t=Date.now();
   try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
   clearTimeout(saveT);saveT=setTimeout(syncUp,1500);
 }
+function serverData(){const d={...S};PRIVATE_KEYS.forEach(k=>delete d[k]);return d;}
+async function serverPull(){
+  try{
+    const r=await api("load");
+    if(r.data&&(!S._t||r.t>S._t)){S=Object.assign(JSON.parse(JSON.stringify(DEF)),r.data,{_t:r.t});try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}return true;}
+    if(S._t&&(!r.data||r.t<S._t))syncUp();
+  }catch(e){}
+  return false;
+}
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&saveT){clearTimeout(saveT);syncUp(true);}});
 
 /* ── возможности страницы: всё необязательно, страница работает и без них ── */
 const CAP={};
@@ -65,7 +104,9 @@ async function syncDown(){
   }catch(e){}
   leaguePush();
 }
-async function syncUp(){
+async function syncUp(leaving){
+  saveT=null;
+  if(serverMode()&&SESSION){try{await api("save",{data:serverData()},{keepalive:!!leaving});}catch(e){}return;}
   if(!CAP.db||!UID)return;
   try{await CAP.db.doc(`data/users/${UID}/progress`).set({s:JSON.stringify(S),t:Date.now()});}catch(e){}
   leaguePush();
@@ -91,14 +132,14 @@ const isClaude=m=>/^claude/.test(m);
 const inArtifact=()=>!!window.claude?.use;
 const keyFor=m=>(isClaude(m)?S.keyClaude:S.keyDeepseek)||S.apiKey||"";
 const apiKey=()=>keyFor(AI_CFG.fast);   // DeepSeek нужен для любой работы ИИ
-const hasClaudeKey=()=>!!keyFor(AI_CFG.grade);
-function aiOn(){return !!CAP.sample||(!inArtifact()&&!!apiKey());}
+const hasClaudeKey=()=>serverMode()&&SESSION?!!SRV_LEFT.gradeOn:!!keyFor(AI_CFG.grade);
+function aiOn(){return !!CAP.sample||(serverMode()&&!!SESSION&&SRV_LEFT.fastOn!==false)||(!inArtifact()&&!!apiKey());}
 function aiTrack(model,inp,out){
   const u=S.aiUse||(S.aiUse={});const d=new Date().toISOString().slice(0,10);
   const m=u[model]||(u[model]={in:0,out:0,calls:0});m.in+=inp||0;m.out+=out||0;m.calls++;
   if(isClaude(model)){u.day===d?u.sonnet++:(u.day=d,u.sonnet=1);}save();
 }
-function sonnetLeft(){const u=S.aiUse||{};const d=new Date().toISOString().slice(0,10);return AI_CFG.sonnetPerDay-(u.day===d?u.sonnet:0);}
+function sonnetLeft(){if(serverMode()&&SESSION)return SRV_LEFT.grade;const u=S.aiUse||{};const d=new Date().toISOString().slice(0,10);return AI_CFG.sonnetPerDay-(u.day===d?u.sonnet:0);}
 function aiCost(){const u=S.aiUse||{};let c=0;for(const [m,[pi,po]] of Object.entries(AI_CFG.price)){const x=u[m];if(x)c+=(x.in*pi+x.out*po)/1e6;}return c;}
 /* кэш: одинаковый запрос второй раз не тратит токены */
 function hash(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length;}
@@ -108,6 +149,10 @@ const aiCache={get(k){try{return JSON.parse(localStorage.getItem("slovik:ai")||"
 async function gateway(model,prompt,{json=false,max=500,temp=0.7}={}){
   const sys=json?"Отвечай только валидным JSON без пояснений вокруг.":"";
   const key="m:"+hash(model+"|"+sys+"|"+prompt);const hit=aiCache.get(key);if(hit!=null)return hit;
+  if(serverMode()&&SESSION){
+    const j=await api("ai",{kind:isClaude(model)?"grade":"fast",prompt,json,max,temp});
+    SRV_LEFT={...SRV_LEFT,...j.left};aiTrack(model,j.usage?.in,j.usage?.out);aiCache.set(key,j.text);return j.text;
+  }
   let r,text,inp,out;
   if(isClaude(model)){
     r=await fetch(AI_CFG.base+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":keyFor(model),"anthropic-version":"2023-06-01"},
@@ -148,7 +193,7 @@ async function aiJSON(prompt,kind="fast"){
     try{return await CAP.sample.json(prompt,{modelTier:"default"});}
     catch(e){if(e?.code==="not_granted")CAP.sample=null;throw e;}
   }
-  if(apiKey()&&!inArtifact()){
+  if((serverMode()&&SESSION)||(apiKey()&&!inArtifact())){
     if(kind==="grade"&&hasClaudeKey()&&sonnetLeft()>0){try{return await gradeTwoStage(prompt);}catch(e){if(e?.code==="rate_limited")throw e;}}
     return parseJSON(await gateway(AI_CFG.fast,prompt,{json:true,max:900,temp:0.3}));
   }
@@ -156,14 +201,34 @@ async function aiJSON(prompt,kind="fast"){
 }
 async function aiText(prompt){
   if(CAP.sample){const r=await CAP.sample(prompt,{modelTier:"default"});return r.text;}
-  if(apiKey()&&!inArtifact())return await gateway(AI_CFG.fast,prompt,{max:450});
+  if((serverMode()&&SESSION)||(apiKey()&&!inArtifact()))return await gateway(AI_CFG.fast,prompt,{max:450});
   throw {code:"no_ai"};
 }
 const AI_TONE="Ты Словик, добрый пушистый помощник-хомяк, который готовит девятиклассника к ОГЭ и итоговому собеседованию по русскому языку. Пиши по-русски, просто, тепло и по делу, без длинного тире.";
 
-/* ── голос: озвучка ── */
+/* ── голос: озвучка. Сначала готовые mp3 голосом SpeechKit (audio/), потом голос браузера ── */
 let ttsState="idle";
+let AUDIO_MAP=null;
+fetch("audio/manifest.json",{cache:"no-cache"}).then(r=>r.ok?r.json():{}).then(j=>{AUDIO_MAP=j||{};}).catch(()=>{AUDIO_MAP={};});
+const audioFor=t=>AUDIO_MAP&&AUDIO_MAP[hash(String(t).trim())];
+const PLAYER=typeof Audio!=="undefined"?new Audio():null;let playTok=0;
+function playFiles(list){
+  const tok=++playTok;
+  return new Promise((res,rej)=>{
+    let i=0;
+    const next=()=>{
+      if(tok!==playTok||i>=list.length)return res();
+      PLAYER.src="audio/"+list[i++];PLAYER.onended=next;PLAYER.onerror=()=>rej({code:"audio_error"});
+      PLAYER.play().catch(e=>rej({code:e?.name==="NotAllowedError"?"not_allowed":"audio_error"}));
+    };
+    next();
+  });
+}
 async function say(text,opt={}){
+  const parts=(Array.isArray(text)?text:[text]).map(t=>String(t).trim()).filter(Boolean);
+  if(PLAYER&&AUDIO_MAP&&parts.length&&parts.every(audioFor)){
+    try{return await playFiles(parts.map(audioFor));}catch(e){if(e.code==="not_allowed")throw e;}
+  }
   await capReady.tts;
   if(CAP.tts){
     try{return await CAP.tts.speak(Array.isArray(text)?text.map(t=>({text:t,language:"ru"})):text,Object.assign({language:"ru",rate:opt.rate||.95},opt.voice?{voice:opt.voice}:{}));}
@@ -171,19 +236,21 @@ async function say(text,opt={}){
   }
   if(("speechSynthesis" in window)&&ruVoice){
     return new Promise(res=>{
-      const all=(Array.isArray(text)?text.join(" "):text);setTimeout(res,all.length*90+3000); // страховка, если onend не придёт
-      const parts=Array.isArray(text)?text:[text];let i=0;
-      const next=()=>{if(i>=parts.length)return res();const u=new SpeechSynthesisUtterance(parts[i++]);u.lang="ru-RU";u.rate=opt.rate||.95;u.onend=next;u.onerror=next;speechSynthesis.speak(u);};
+      const all=parts.join(" ");setTimeout(res,all.length*90+3000); // страховка, если onend не придёт
+      let i=0;
+      const next=()=>{if(i>=parts.length)return res();const u=new SpeechSynthesisUtterance(parts[i++]);u.lang="ru-RU";if(ruVoice!==true)u.voice=ruVoice;u.rate=opt.rate||.95;u.onend=next;u.onerror=next;speechSynthesis.speak(u);};
       speechSynthesis.cancel();next();
     });
   }
   throw {code:"no_tts"};
 }
-function stopSay(){try{CAP.tts?.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
+function stopSay(){playTok++;try{PLAYER&&PLAYER.pause();}catch(e){}try{CAP.tts?.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
 let ruVoice=false;
-const checkVoices=()=>{try{ruVoice=speechSynthesis.getVoices().some(v=>/^ru/i.test(v.lang));}catch(e){}};
+/* если mp3 нет, берём самый естественный русский голос системы: Enhanced/Premium на iPhone, Google в Chrome */
+const checkVoices=()=>{try{const v=speechSynthesis.getVoices().filter(v=>/^ru/i.test(v.lang));
+  ruVoice=v.length?(v.find(x=>/premium|enhanced|улучш|natural|neural/i.test(x.name))||v.find(x=>/google/i.test(x.name))||v.find(x=>/milena|милена/i.test(x.name))||v[0]):false;}catch(e){}};
 if("speechSynthesis" in window){checkVoices();speechSynthesis.onvoiceschanged=checkVoices;}
-const canSay=()=>!!CAP.tts||(("speechSynthesis" in window)&&ruVoice);
+const canSay=()=>!!(AUDIO_MAP&&Object.keys(AUDIO_MAP).length)||!!CAP.tts||(("speechSynthesis" in window)&&!!ruVoice);
 
 /* ── голос: распознавание. start() вызывается прямо из клика ── */
 function canListen(){return !!CAP.dictation||(!inArtifact()&&!!(window.SpeechRecognition||window.webkitSpeechRecognition));}
@@ -349,10 +416,17 @@ function initRoom(){
 }
 
 /* ── запуск ── */
-function boot(){
+async function boot(){
+  if(serverMode()&&!SESSION)return showAuth();
   loadLocal();
   const h=location.hash.slice(1);TAB=TABS.some(t=>t[0]===h)?h:"home";
-  render();loadCaps();wakeSlovik();
+  render();
+  if(serverMode()){
+    try{const m=await api("me");setSession({token:m.token,user:m.user});SRV_LEFT=m.left;}catch(e){if(!SESSION)return;}
+    if(await serverPull())render();
+  }
+  loadCaps();wakeSlovik();
+  if(boot.done)return;boot.done=true;
   addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==TAB&&TABS.some(t=>t[0]===k))go(k,false);});
   addEventListener("resize",()=>VIEW.onResize?.());
   window.claude?.hot?.snapshot?.(()=>({tab:TAB}));

@@ -33,8 +33,8 @@ SCREENS.exam=function(){
    <h2>Как считается отметка</h2>
    <div class="card">${SCALE.map(([min,g,c],k)=>`<div class="srow" style="padding:6px 0"><span><b style="display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:${c};color:#fff;margin-right:8px">${g}</b>${k===0?"33–38":k===1?"26–32":k===2?"15–25":"0–14"} баллов</span></div>`).join("")}
    <p class="mini" style="margin-top:8px">Это шкала 2026 года. Шкалу на 38 баллов опубликуют перед экзаменом 2027 года. Для «4» и «5» на экзамене ещё нужны баллы за грамотность.</p></div>`;
-  $("#full").onclick=()=>startExam(Math.floor(Math.random()*EXAMS.length),true);
-  $("#quick").onclick=()=>startExam(Math.floor(Math.random()*EXAMS.length),false,+$("#tmin").value);
+  $("#full").onclick=()=>startExam(freshIdx("exam",EXAMS.length),true);
+  $("#quick").onclick=()=>startExam(freshIdx("exam",EXAMS.length),false,+$("#tmin").value);
   $("#resume")&&($("#resume").onclick=()=>examRun());
   $$(".tile[data-v]").forEach(b=>b.onclick=async()=>{const full=await ask("Какой формат?","Полный пробник идёт 235 минут. Тестовая часть занимает 25 минут.",[["Только тест","sky",false],["Полный","",true]]);if(full===undefined)return;startExam(+b.dataset.v,full,25);});
 };

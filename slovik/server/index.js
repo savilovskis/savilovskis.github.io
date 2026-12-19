@@ -30,6 +30,16 @@ function memoryStore() {
     range: async (p) => [...m.entries()].filter(([k]) => k.startsWith(p)).map(([k, v]) => ({ k, v })),
   };
 }
+/* SDK берёт путь базы из пути URL раньше, чем из ?database=, поэтому собираем строку сами:
+   grpcs://хост:порт/ru-central1/... — подходит любая запись из консоли */
+function ydbConn() {
+  const raw = String(ENV.YDB_CONNECTION || "").trim().replace(/^["']|["']$/g, "");
+  const u = new URL(raw);
+  let db = u.searchParams.get("database") || (u.pathname !== "/" ? u.pathname : "");
+  if (!db) throw new Error("YDB_CONNECTION: не указан путь базы");
+  if (!db.startsWith("/")) db = "/" + db;
+  return `${u.protocol}//${u.host}${db}`;
+}
 function ydbStore() {
   const { Driver, TokenAuthService, TypedValues } = require("ydb-sdk");
   const auth = new TokenAuthService("");
@@ -37,7 +47,7 @@ function ydbStore() {
   const rows = (r) => (r.resultSets[0]?.rows || []).map((x) => ({ k: x.items[0].textValue, v: x.items[1]?.textValue }));
   async function q(text, params) {
     if (!driver) {
-      driver = new Driver({ connectionString: ENV.YDB_CONNECTION, authService: auth });
+      driver = new Driver({ connectionString: ydbConn(), authService: auth });
       if (!(await driver.ready(8000))) { driver = null; throw new Error("ydb_unavailable"); }
     }
     try { return await driver.tableClient.withSessionRetry((s) => s.executeQuery(text, params), 10000, 3); }
@@ -194,7 +204,7 @@ process.on("unhandledRejection", (e) => console.error("unhandled", e?.message ||
 async function health(context) {
   const has = (k) => !!ENV[k];
   const out = { ok: true, env: Object.fromEntries(["YDB_CONNECTION","TOKEN_SECRET","INVITE_CODE","ADMIN_EMAIL","DEEPSEEK_KEY","CLAUDE_KEY","ALLOWED_ORIGIN"].map((k) => [k, has(k)])),
-    database: (ENV.YDB_CONNECTION || "").split("database=")[1] || null, serviceAccount: !!context?.token?.access_token };
+    database: (() => { try { return new URL(ydbConn()).pathname; } catch (e) { return String(e.message); } })(), serviceAccount: !!context?.token?.access_token };
   try { if (!store) store = ENV.STORE === "memory" ? memoryStore() : ydbStore(); store.setToken?.(context?.token?.access_token); await store.get("health"); out.db = "ok"; }
   catch (e) { out.ok = false; out.db = String(e?.message || e).replace(/"grpc-status-details-bin".*$/, "").slice(0, 300); }
   return out;

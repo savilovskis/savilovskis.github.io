@@ -11,6 +11,7 @@
 const crypto = require("crypto");
 
 const ENV = process.env;
+const VERSION = "2026-12-19 учитель";
 const CFG = {
   base: "https://api.aizona.club/v1",
   fast: ENV.MODEL_FAST || "deepseek-v4.1-flash",
@@ -379,7 +380,7 @@ process.on("unhandledRejection", (e) => console.error("unhandled", e?.message ||
 /* GET по адресу функции — самопроверка: какие переменные заданы и видна ли база (без значений ключей) */
 async function health(context) {
   const has = (k) => !!ENV[k];
-  const out = { ok: true, env: Object.fromEntries(["YDB_CONNECTION","TOKEN_SECRET","INVITE_CODE","ADMIN_EMAIL","DEEPSEEK_KEY","CLAUDE_KEY","ALLOWED_ORIGIN"].map((k) => [k, has(k)])),
+  const out = { ok: true, version: VERSION, env: Object.fromEntries(["YDB_CONNECTION","TOKEN_SECRET","INVITE_CODE","ADMIN_EMAIL","DEEPSEEK_KEY","CLAUDE_KEY","ALLOWED_ORIGIN"].map((k) => [k, has(k)])),
     database: (() => { try { return new URL(ydbConn()).pathname; } catch (e) { return String(e.message); } })(), serviceAccount: !!context?.token?.access_token };
   try { if (!store) store = ENV.STORE === "memory" ? memoryStore() : ydbStore(); store.setToken?.(context?.token?.access_token); await store.get("health"); out.db = "ok"; }
   catch (e) { out.ok = false; out.db = String(e?.message || e).replace(/"grpc-status-details-bin".*$/, "").slice(0, 300); }

@@ -394,7 +394,7 @@ function openDuel(){focusView(()=>{
      <h2>Онлайн</h2>
      ${ROOM?(list.length?list.map(p=>`<div class="card row" style="margin-bottom:10px"><span class="a" style="width:40px;height:40px;border-radius:50%;background:var(--card2);display:grid;place-items:center">${ico("UserFill")}</span><b class="spacer">${esc(p.st.name||"Ученик")}</b><button class="btn sm" data-p="${esc(p.st.mid)}">Вызвать</button></div>`).join("")
         :`<p class="mini">Сейчас в Словике больше никого нет. Поделись ссылкой с другом: когда он откроет приложение, его можно будет вызвать на дуэль.</p>`)
-       :`<p class="mini">Живые дуэли работают, когда Словик открыт в claude.ai. Пока можно сразиться с ботом.</p>`}`;
+       :`<p class="mini">Дуэли с друзьями пока недоступны. Сразись с ботом Ёжиком!</p>`}`;
     bindX();
     $("#bot").onclick=()=>duelRun({seed:Date.now()%2147483646+1,bot:true});
     $$("[data-p]").forEach(b=>b.onclick=()=>{const seed=Date.now()%2147483646+1;try{ROOM.emit("duel",{type:"invite",to:b.dataset.p,from:MYID,seed});}catch(e){}
